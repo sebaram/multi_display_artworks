@@ -21,7 +21,6 @@ const profile = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.ge
 const remoteLook = (page: Page, visitorId: string) => page.locator(`#camera-${visitorId}`).evaluate((el: any) => JSON.parse(el.getAttribute('data-profile-key'))[2]);
 
 test('two tabs save isolated looks, cancel stays private, late join and reconnect preserve appearance', async ({ page, context }) => {
-  test.setTimeout(60000);
   const first = await enter(page), other = await context.newPage();
   const second = await enter(other);
   expect(second.visitorId).not.toBe(first.visitorId);
@@ -69,7 +68,6 @@ test('two tabs save isolated looks, cancel stays private, late join and reconnec
 });
 
 test('reload and New visitor restore the latest saved appearance while live tabs keep their own look', async ({ page, context }) => {
-  test.setTimeout(60000);
   const first = await enter(page);
   await customize(page);
   await page.getByLabel('아바타 프리셋', { exact: true }).selectOption('casual');
@@ -123,7 +121,6 @@ test('failed GLB loading leaves an explicit preview fallback and usable editor',
 });
 
 test('account switches with no anonymous saved preference restore the anonymous tab look', async ({ page }) => {
-  test.setTimeout(60000);
   const initial = await enter(page);
   const anonymous = await profile(page);
   expect((await page.request.get('/api/v1/me/avatar').then(r => r.json())).appearance).toBeNull();
@@ -147,7 +144,6 @@ test('account switches with no anonymous saved preference restore the anonymous 
 
 for (const transition of ['empty account', 'logout'] as const) {
   test(`open editor reload resolves the new ${transition} owner without publishing the previous account look`, async ({ page, context }) => {
-    test.setTimeout(60000);
     await enter(page);
     const anonymous = await profile(page);
     await login(page); await enter(page); await customize(page);

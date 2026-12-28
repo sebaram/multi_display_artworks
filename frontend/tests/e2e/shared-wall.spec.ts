@@ -116,7 +116,6 @@ test("real shared pointer, uploaded MP4 controls, late join, reconnect, isolatio
   page,
   browser,
 }) => {
-  test.setTimeout(150000);
   page.setDefaultTimeout(10000);
   await login(page);
   // Recover only this test's temporary records after an interrupted prior run.

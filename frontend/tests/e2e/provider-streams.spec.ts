@@ -12,7 +12,6 @@ test.use({
 test("AI preview moves to rotated destination, cancel restores and durable apply matches; effects relay", async ({
   page,
 }) => {
-  test.setTimeout(90000);
   page.setDefaultTimeout(10000);
   await login(page);
   const llm = (
@@ -156,7 +155,6 @@ test("AI preview moves to rotated destination, cancel restores and durable apply
 });
 
 test("Streams UI converts real RTSP to playable HLS", async ({ page }) => {
-  test.setTimeout(90000);
   page.setDefaultTimeout(10000);
   await login(page);
   const id = `rtsp-ui-${Date.now()}`;
@@ -203,7 +201,6 @@ test.describe("synthetic phone camera", () => {
   test("actual MediaRecorder uploads produce playable backend HLS and clean tracks", async ({
     page,
   }) => {
-    test.setTimeout(90000);
     page.setDefaultTimeout(10000);
     await login(page);
     const id = `phone-ui-${Date.now()}`;

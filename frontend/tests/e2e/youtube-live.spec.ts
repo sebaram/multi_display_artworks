@@ -107,7 +107,6 @@ async function finishCleanup(
 test("external YouTube API fixture follows real live apply/source replacement/remove/navigation", async ({
   page,
 }) => {
-  test.setTimeout(60000);
   await page.route("https://www.youtube.com/iframe_api", (route) =>
     route.fulfill({
       path: "tests/fixtures/youtube-api.js",

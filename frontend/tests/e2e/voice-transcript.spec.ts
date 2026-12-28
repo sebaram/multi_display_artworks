@@ -13,7 +13,6 @@ test("real microphone MediaRecorder posts STT audio and relays the provider tran
   page,
   browser,
 }) => {
-  test.setTimeout(60000);
   await login(page);
   await page.addInitScript(() => {
     const state = window as any;

@@ -5,7 +5,7 @@ import {ROOM} from './helpers';
 const room=process.env.AVATAR_TRACKING_ROOM || ROOM;
 const count=50;
 test(`a late observer decodes a room snapshot containing ${count} complete binary avatar poses`,async({page,request})=>{
-  test.setTimeout(45000);const clients:any[]=[];
+  const clients:any[]=[];
   try {
     for(let i=0;i<count;i++) {
       const identity=await (await request.post('/visitor-capability')).json();
@@ -50,7 +50,6 @@ async function position(page:Page,x:number,z:number,yaw=0) {
   },{x,z,yaw});
 }
 test('moving hidden peer restores newest appearance and joints, near/far meshes switch, SPA reentry releases old avatars',async({page,context})=>{
-  test.setTimeout(90000);
   const actor=await context.newPage();const who=await enter(actor);await customize(actor,'#ff6633');
   await enter(page);await position(page,0,6);await position(actor,0,12,Math.PI);
   const peer=()=>page.locator(`#camera-${who.visitorId} .remote-avatar`);

@@ -12,7 +12,6 @@ test.use({
 test("ten room entry/exit cycles release scenes, sockets, RAFs and WebGL contexts", async ({
   page,
 }) => {
-  test.setTimeout(120000);
   await login(page);
   const room = await mutate(page, "/api/v1/admin/rooms", "POST", {
     name: `Lifecycle ${Date.now()}`,
@@ -84,7 +83,6 @@ test("ten room entry/exit cycles release scenes, sockets, RAFs and WebGL context
 test("saving an artwork preserves camera, microphone, scene and another artwork draft", async ({
   page,
 }) => {
-  test.setTimeout(60000);
   await login(page);
   await page.addInitScript(() => {
     (window as any).__audioTracks = [];

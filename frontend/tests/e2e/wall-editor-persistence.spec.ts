@@ -55,7 +55,6 @@ async function cleanupDesign(
 }
 
 test("real Mongo preset, media, apply and reload", async ({ page }) => {
-  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await login(page);
@@ -168,7 +167,6 @@ test("two editors reject stale preset and wall writes while preserving drafts", 
   page,
   context,
 }) => {
-  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await login(page);

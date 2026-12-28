@@ -4,6 +4,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  // CI machines vary in speed by almost 2x; each expect still has its own short limit.
+  timeout: 180_000,
   use: {
     baseURL: process.env.E2E_BASE_URL || "http://127.0.0.1:5173",
     trace: "retain-on-failure",

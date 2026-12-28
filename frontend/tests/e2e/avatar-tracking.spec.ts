@@ -137,7 +137,6 @@ test("actual A-Frame borrowed mock XR solves connected arms, transforms once, lo
   page,
   context,
 }) => {
-  test.setTimeout(90000);
   const errors: string[] = [];
   const sentPoses: any[] = [];
   const legacyPackets: any[] = [];

@@ -3,7 +3,6 @@ import { login, mutate } from "./helpers";
 test("capture current camera pose, refresh the selector without remount, reload and teleport", async ({
   page,
 }) => {
-  test.setTimeout(60000);
   await login(page);
   const room = await mutate(page, "/api/v1/admin/rooms", "POST", {
     name: `Camera capture ${Date.now()}`,

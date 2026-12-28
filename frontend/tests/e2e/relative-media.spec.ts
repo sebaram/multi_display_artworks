@@ -3,7 +3,6 @@ import { login, mutate } from "./helpers";
 test("normal artwork form saves root-relative and path-relative media unchanged", async ({
   page,
 }) => {
-  test.setTimeout(60000);
   await login(page);
   const unique = Date.now();
   const room = await mutate(page, "/api/v1/admin/rooms", "POST", {

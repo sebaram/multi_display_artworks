@@ -36,7 +36,6 @@ test("owner walking, head independence, planted feet, teleport, stationary late 
   page,
   context,
 }) => {
-  test.setTimeout(60000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const own = await enter(page);

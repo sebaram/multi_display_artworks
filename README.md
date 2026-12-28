@@ -6,7 +6,7 @@ Each room, wall and artwork keeps its own URL. Administrators can edit the galle
 
 ## Release status
 
-The FastAPI/React generation **2.0.0** is deployed at [meta.juyounglee.net](https://meta.juyounglee.net) from `2778ee4` (2026-11-01, Asia/Seoul). Backend/frontend packages and OpenAPI use the same version. Verified image/source identities and recovery evidence are recorded in the [release execution record](docs/releases/v2.0-execution.md).
+The FastAPI/React generation **2.0.0** is deployed at [meta.juyounglee.net](https://meta.juyounglee.net) from `72ef949` (2026-12-28, Asia/Seoul); the first 2.0.0 release was `2778ee4`. Backend/frontend packages and OpenAPI use the same version. Verified image/source identities and recovery evidence are recorded in the [release execution record](docs/releases/v2.0-execution.md).
 
 - The [final master validation](https://github.com/sebaram/multi_display_artworks/actions/runs/41214657998) at `2778ee4` passed backend, frontend, all 49 browser cases, clean-image and real-Mongo runtime checks. [Production-copy acceptance](https://github.com/sebaram/multi_display_artworks/actions/runs/41216233985), private acceptance and public HTTPS/WSS smoke passed. The existing TV wall's GLTF and the room's three artworks were checked in a real browser.
 - Legacy baseline: `legacy-flask`, `974bbfd`, plus annotated tag `production-pre-v2-20261031`. All 81 running application code files matched that commit in the [production identity check](docs/releases/legacy-production-verification.json). The actual image/configuration and paired Mongo/media snapshots are preserved privately on the deployment host.

@@ -287,7 +287,8 @@ export default function Admin() {
           >
             {spec.fields.map((field) => (
               <Field
-                key={`${resource}-${field.name}`}
+                // Remount uploads per item, so a late one cannot land on another item.
+                key={`${resource}-${field.name === "gltf_url" ? id : ""}-${field.name}`}
                 field={field}
                 value={draft[field.name]}
                 change={(value) =>

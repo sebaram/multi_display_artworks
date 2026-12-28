@@ -50,6 +50,14 @@ const errors: Record<string, [string, string]> = {
     "작품이 월의 경계를 벗어납니다.",
     "The artwork is outside the wall bounds.",
   ],
+  invalid_media: [
+    "지원하지 않거나 손상된 파일입니다.",
+    "This file is damaged or not a supported type.",
+  ],
+  media_quota_exceeded: [
+    "파일이 너무 크거나 저장 공간이 부족합니다.",
+    "The file is too large or storage is full.",
+  ],
   invalid_document: ["입력값을 확인하세요.", "Check the entered values."],
   invalid_fields: ["입력 필드를 확인하세요.", "Check the input fields."],
   positive_dimension_required: [

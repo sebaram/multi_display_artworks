@@ -138,7 +138,8 @@ gh workflow run deploy.yml --ref master -f operation=accept-private -f release_i
 gh workflow run deploy.yml --ref master -f operation=promote -f release_id=v2-release-1 -f candidate_sha=<40-character-sha> -f attempt_id=<cutover-basename>
 # Recovery uses the captured attempt without requiring new CI or current-master equality:
 gh workflow run deploy.yml --ref master -f operation=rollback -f release_id=v2-release-1 -f attempt_id=<cutover-basename>
-# Optional, after promotion: add the N5 XR Studio room, displays and furniture to the live database. Safe to repeat:
+# Optional, after promotion: add the N5 XR Studio room, displays and furniture to the live database.
+# Run it once: it matches names, so it recreates anything renamed or deleted since:
 gh workflow run deploy.yml --ref master -f operation=setup-lab-room -f release_id=v2-release-1 -f candidate_sha=<40-character-sha> -f attempt_id=<cutover-basename>
 ```
 

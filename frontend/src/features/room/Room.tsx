@@ -7,6 +7,7 @@ import { api, write } from "../../api/client";
 import type { ElementDTO, RoomScene, WallDTO } from "../../api/types";
 import { useSession } from "../../app/context";
 import { Status } from "../../app/ui";
+import { ModelUpload } from "../admin/ModelUpload";
 import { loadAFrame, mountRoom, safeMediaUrl } from "../../scene/mountRoom";
 import { startRealtime } from "../../scene/realtime";
 import { startWallDisplay } from "../../scene/wall-display";
@@ -890,6 +891,12 @@ export default function Room({
                     />
                   </label>
                 ))}
+              {draft.wall_element_type === "gltf" && (
+                <ModelUpload
+                  key={draft.id}
+                  onUploaded={(url) => patch({ gltf_url: url })}
+                />
+              )}
               {draft.wall_element_type === "gltf" && (
                 <label>
                   {t("깊이 Z (m)", "Depth Z (m)")}

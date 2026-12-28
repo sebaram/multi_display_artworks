@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from python_multipart import MultipartParser
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import parse_options_header
+from ..models import GLTFmodel
 from .wall_designs import collection, locked, utc_now
 from .gallery import object_id
 
@@ -20,7 +21,7 @@ async def offload(fn, *args, **kwargs):
     return await run_sync(partial(fn, *args, **kwargs))
 
 def detect_type(data, claimed):
-    signatures = [('image/png', data.startswith(b'\x89PNG\r\n\x1a\n')), ('image/jpeg', data.startswith(b'\xff\xd8\xff')), ('image/gif', data.startswith((b'GIF87a', b'GIF89a'))), ('image/webp', data.startswith(b'RIFF') and data[8:12] == b'WEBP'), ('video/mp4', len(data) >= 12 and data[4:8] == b'ftyp'), ('video/webm', data.startswith(b'\x1a\x45\xdf\xa3'))]
+    signatures = [('image/png', data.startswith(b'\x89PNG\r\n\x1a\n')), ('image/jpeg', data.startswith(b'\xff\xd8\xff')), ('image/gif', data.startswith((b'GIF87a', b'GIF89a'))), ('image/webp', data.startswith(b'RIFF') and data[8:12] == b'WEBP'), ('video/mp4', len(data) >= 12 and data[4:8] == b'ftyp'), ('video/webm', data.startswith(b'\x1a\x45\xdf\xa3')), ('model/gltf-binary', data.startswith(b'glTF\x02\x00\x00\x00'))]
     return next((mime for mime, match in signatures if match and mime == claimed), None)
 
 def dto(doc):
@@ -112,6 +113,8 @@ def delete(identifier, settings):
     # Older records may contain uppercase hexadecimal references.
     reference = re.compile('^' + identifier + '$', re.IGNORECASE)
     if collection('presets').find_one({'$or': [{'asset_ids': reference}, {'thumbnail_asset_id': reference}]}) or collection('bindings').find_one({'asset_ids': reference}):
+        raise HTTPException(409, 'asset_is_referenced')
+    if doc['content_type'] == 'model/gltf-binary' and GLTFmodel.objects(gltf_url__icontains=identifier).first():
         raise HTTPException(409, 'asset_is_referenced')
     try:
         path(settings, identifier).unlink(missing_ok=True)

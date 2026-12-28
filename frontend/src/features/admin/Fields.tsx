@@ -4,6 +4,7 @@ import type { DocumentDTO, FieldSpec } from "../../api/types";
 import { useI18n, translate as t } from "../../app/i18n";
 import { fieldLabel } from "./labels";
 import { displayError } from "../../app/error-message";
+import { ModelUpload } from "./ModelUpload";
 export function Field({
   field,
   value,
@@ -115,7 +116,7 @@ export function Field({
         }
       />
     );
-  return (
+  const labelled = (
     <label
       className={field.type === "boolean" ? "checkbox-field" : ""}
       htmlFor={id}
@@ -132,6 +133,13 @@ export function Field({
         </small>
       )}
     </label>
+  );
+  if (field.name !== "gltf_url") return labelled;
+  return (
+    <>
+      {labelled}
+      <ModelUpload onUploaded={change} />
+    </>
   );
 }
 function ReferenceSelect({

@@ -216,3 +216,21 @@ def test_mixed_case_references_cannot_be_deleted(client, csrf, settings, tmp_pat
     database.wall_design_presets.update_one({'name':'mixed'}, {'$set':{'asset_ids':[item['id'].upper()], 'thumbnail_asset_id':item['id'].upper()}})
     assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 409
     assert client.get(item['url']).content == content
+
+def test_uploaded_model_can_replace_a_piece_and_stays_while_used(client, csrf, settings, tmp_path):
+    from test_wall_designs import admin_headers
+    settings.wall_media_root = tmp_path
+    headers = admin_headers(client, csrf)
+    glb = b'glTF\x02\x00\x00\x00' + b'model'
+    def upload(data, kind='model/gltf-binary'):
+        return client.post('/api/v1/wall-assets', headers=headers, files={'file': ('chair.glb', data, kind)})
+    assert upload(b'not a model').status_code == upload(glb, 'image/png').status_code == 422
+    item = upload(glb).json()
+    response = client.get(item['url'])
+    assert response.content == glb and response.headers['content-type'] == 'model/gltf-binary'
+    piece = client.get('/api/v1/admin/gltfs', headers=headers).json()['items'][0]
+    url = f"/api/v1/admin/gltfs/{piece['id']}"
+    assert client.patch(url, headers=headers, json={'gltf_url': item['url']}).json()['gltf_url'] == item['url']
+    assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 409
+    assert client.patch(url, headers=headers, json={'gltf_url': piece['gltf_url']}).status_code == 200
+    assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 204

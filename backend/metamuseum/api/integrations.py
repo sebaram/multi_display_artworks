@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import binascii
+from functools import partial
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -11,6 +12,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 
 from .. import models as m
 from ..auth import admin_from_session, require_admin
+from .admin import announce_element
 from ..services import gallery
 from ..services import providers as service
 
@@ -75,7 +77,8 @@ def auto_layout(body: PromptRequest, request: Request):
 
 @router.post('/api/apply-layout', dependencies=[Depends(require_admin)])
 async def apply_layout(body: ApplyRequest, request: Request):
-    return await run_in_threadpool(service.apply_layout, body.room_id, [item.model_dump() for item in body.arrangements])
+    return await run_in_threadpool(service.apply_layout, body.room_id, [item.model_dump() for item in body.arrangements],
+                                   partial(announce_element, request))
 
 
 @router.post('/api/auto-effect')

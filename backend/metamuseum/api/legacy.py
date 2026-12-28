@@ -14,7 +14,7 @@ from ..auth import admin_from_session, require_admin
 from ..models import LocationPreset, Marker
 from ..services import gallery as service
 from ..services import legacy_cameras
-from .admin import save_wall, delete_wall
+from .admin import announce_element, save_wall, delete_wall
 
 router = APIRouter(include_in_schema=False)
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def spa(request):
 @router.get('/tools/streams')
 @router.get('/tools/gaze-lab')
 @router.get('/tools/gaussian-avatar')
+@router.get('/tools/lam-avatar')
 @router.get('/wall-editor')
 @router.get('/ar-companion')
 @router.get('/gesture-mark')
@@ -148,10 +149,11 @@ def admin_page(request: Request, path: str = ''):
 
 
 @router.patch('/element/{identifier}/{element_type}', dependencies=[Depends(require_admin)])
-def update_element(identifier: str, element_type: str, data: dict = Body(...)):
+def update_element(identifier: str, element_type: str, request: Request, data: dict = Body(...)):
     if element_type not in service.ELEMENTS:
         raise HTTPException(400, 'unknown_element_type')
     service.save(service.ELEMENTS[element_type], data, identifier)
+    announce_element(request, service.ELEMENTS[element_type], identifier)
     return {'status':'success', 'element_id':identifier}
 
 
@@ -272,6 +274,8 @@ def admin_mutation(resource, action, data, identifier, *, form=False, request=No
             save_wall(request, identifier, values)
         else:
             service.save(slug, values, identifier if action != 'new' else None)
+            if action != 'new':
+                announce_element(request, slug, identifier)
         if action == 'ajax/update':
             return {'status':'success'}
     else:

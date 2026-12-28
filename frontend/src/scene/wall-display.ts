@@ -22,7 +22,7 @@ export function startWallDisplay(wallId: string, onEvent: (event: string, payloa
       if (!disposed && (error || !reply?.ok)) onError?.(t('월 실시간 연결을 확인하세요.', 'Check the live wall connection.'));
     });
   });
-  for (const event of ["wall.snapshot", "wall.design_applied", "wall.design_removed", "wall.interaction_state", "wall.playback_state"]) {
+  for (const event of ["wall.snapshot", "wall.design_applied", "wall.design_removed", "wall.interaction_state", "wall.playback_state", "element.updated"]) {
     socket.on(event, (payload: any) => {
       if (disposed) return;
       if (event === "wall.snapshot") {

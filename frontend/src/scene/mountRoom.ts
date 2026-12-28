@@ -32,6 +32,7 @@ type Services = {
   onError?: (message: string) => void;
   onReady?: () => void;
   onDesignChange?: (wallId: string, design: any) => void;
+  onElementUpdate?: (element: ElementDTO) => void;
 };
 let runtime: Promise<void> | undefined;
 export function loadAFrame() {
@@ -571,6 +572,17 @@ export function mountRoom({
   };
   scene.addEventListener('pointerup', movementFocus);
   life.add(() => scene.removeEventListener('pointerup', movementFocus));
+  const resumeKeyboardMovement = (event: KeyboardEvent) => {
+    if (!bootstrap.roomControlsEnabled || event.defaultPrevented || event.isComposing ||
+        event.ctrlKey || event.altKey || event.metaKey || !/^Key[WASD]$/.test(event.code) ||
+        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+    const active = document.activeElement;
+    // A-Frame only accepts body focus. Resume after controls without taking focus from editors.
+    if (active instanceof HTMLElement && !active.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') &&
+        (active.matches('button, a, summary, canvas, [role="button"]') || active.contains(scene))) active.blur();
+  };
+  window.addEventListener('keydown', resumeKeyboardMovement, true);
+  life.add(() => window.removeEventListener('keydown', resumeKeyboardMovement, true));
   window.addEventListener("pointerup", mouseUp);
   window.addEventListener("blur", mouseUp);
   life.add(() => {
@@ -661,6 +673,10 @@ export function mountRoom({
     }
     if (name === "wall.design_removed") {
       removeDesign(payload.wall_id, payload.revision);
+      return;
+    }
+    if (name === "element.updated") {
+      if (payload?.element?.id) services.onElementUpdate?.(payload.element);
       return;
     }
     const wall = walls.get(payload?.wall_id);
@@ -767,6 +783,8 @@ export function mountRoom({
           const image = wall.node.getObject3D?.("mesh")?.material?.map?.image;
           const ratio = image?.width && image?.height ? image.height / image.width : 9 / 16;
           wall.renderer?.resize(settings.wallWidth, Math.max(1, Math.round(settings.wallWidth * ratio)));
+          // GPU storage has a fixed size: without this, a smaller canvas is drawn over the old image.
+          wall.node.getObject3D?.("mesh")?.material?.map?.dispose?.();
         }
       }
     }

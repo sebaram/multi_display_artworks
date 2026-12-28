@@ -312,6 +312,15 @@ def boundary(room):
     return {f'{side}_{axis}': getattr(room, f'boundary_{side}_{axis}') for axis in 'xyz' for side in ('min', 'max')}
 
 
+def floor_plan_point(wall, x, y):
+    """World X and Z of a point on a wall or floor, matching localToWorld in the 3D scene."""
+    wx, _, wz = map(float, wall['position'].split())
+    pitch, yaw, roll = (math.radians(float(part)) for part in wall['rotation'].split())
+    x, y = x * math.cos(roll) - y * math.sin(roll), x * math.sin(roll) + y * math.cos(roll)
+    z = y * math.sin(pitch)
+    return wx + x * math.cos(yaw) + z * math.sin(yaw), wz - x * math.sin(yaw) + z * math.cos(yaw)
+
+
 def scene(room, *, admin=False, ar=None, preset=None, debug=None):
     presets = [p.to_dict() for p in m.LocationPreset.objects(room=room)]
     if preset:
@@ -320,11 +329,10 @@ def scene(room, *, admin=False, ar=None, preset=None, debug=None):
     wall_list = [wall_dto(w) for w in walls(room)]
     minimap = []
     for w in wall_list:
-        wx, _, wz = map(float, w['position'].split())
-        angle = math.radians(float(w['rotation'].split()[1]))
-        elements = [dict(name=e['name'], type=e['wall_element_type'],
-                         world_x=wx + e['position_x'] * math.cos(angle),
-                         world_z=wz + e['position_x'] * math.sin(angle)) for e in w['elements']]
+        elements = []
+        for e in w['elements']:
+            world_x, world_z = floor_plan_point(w, e['position_x'], e['position_y'])
+            elements.append(dict(name=e['name'], type=e['wall_element_type'], world_x=world_x, world_z=world_z))
         minimap.append({**{k: w.get(k) for k in ('id', 'name', 'position', 'rotation', 'width', 'height', 'surface_type')}, 'elements': elements})
     return dict(room=dict(id=str(room.pk), name=room.name, description=room.description), roomId=str(room.pk),
                 boundary=boundary(room), presets=presets, spawn_preset=selected, walls=wall_list, wallList=minimap,

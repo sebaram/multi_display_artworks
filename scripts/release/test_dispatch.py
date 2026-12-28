@@ -120,6 +120,17 @@ class DispatchTests(unittest.TestCase):
                 dispatch.execute(args)
             self.assertEqual(calls, [("operate.py", ["rollback", "--attempt-dir", attempt, "--manual-rollback-approved"])])
 
+    def test_baseline_is_the_promotion_that_published_the_running_image(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as root:
+            releases = Path(root)
+            for name, image, sha in (("old", "sha256:1", OTHER), ("live", "sha256:2", SHA)):
+                attempt = releases / name / "cutover-1"
+                attempt.mkdir(parents=True)
+                (attempt / "promoted.json").write_text(json.dumps({"candidate_image": image, "candidate_sha": sha}))
+            self.assertEqual(dispatch.production_baseline(releases, "sha256:2"), (SHA, releases / "live/cutover-1/promoted.json"))
+            with self.assertRaises(dispatch.DispatchError):
+                dispatch.production_baseline(releases, "sha256:3")
+
     def test_missing_attempt_never_guesses_latest_cutover(self):
         args = SimpleNamespace(operation="promote", release_id="release", attempt_id="", candidate_sha=SHA)
         with self.assertRaises(dispatch.DispatchError):

@@ -32,3 +32,9 @@ frontend/tests/fixtures/media/
 /output/playwright/
 /.playwright-cli/
 /FLAME/
+
+# Room scans: large, and they show the inside of the lab
+backend/metamuseum/static/scans/
+
+# Report with photos of the lab
+output/lab-report/

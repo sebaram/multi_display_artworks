@@ -261,6 +261,8 @@ def clean():
     if wall:
         identifier=str(wall['_id']);binding=http.request('GET','/api/v1/walls/'+identifier+'/design')
         if binding:http.request('DELETE','/api/v1/walls/'+identifier+'/design?expected_revision='+str(binding['revision']),status=204)
+        # Removing a design keeps an inactive record; drop ours so original collections compare equal.
+        db.wall_design_bindings.delete_one({'_id':wall['_id'],'active':False})
     preset=items['preset']
     if preset:http.request('DELETE','/api/v1/wall-presets/'+str(preset['_id'])+'?expected_revision='+str(preset['revision']),status=204)
     for asset in db.wall_design_assets.find({'name':C['token']+'.mp4'}):

@@ -8,7 +8,7 @@ on:
       operation:
         description: Explicit manual operation; hold closes public ingress until promote or rollback
         type: choice
-        options: [validate, gallery-regression, inventory, prepare, accept-staging, close-staging, abandon-staging, hold, accept-private, promote, rollback]
+        options: [validate, gallery-regression, inventory, prepare, accept-staging, close-staging, abandon-staging, hold, accept-private, promote, rollback, setup-lab-room]
         default: inventory
       release_id:
         description: New lowercase release slug for prepare; same slug for later operations
@@ -19,7 +19,7 @@ on:
         type: string
         default: ''
       attempt_id:
-        description: Explicit cutover basename for accept-private, promote or rollback
+        description: Explicit cutover basename for accept-private, promote, rollback or setup-lab-room
         type: string
         default: ''
 permissions:

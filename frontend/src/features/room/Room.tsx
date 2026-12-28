@@ -318,6 +318,18 @@ export default function Room({
             onReady: () => setReady(true),
             onDesignChange: (id, design) =>
               setLiveDesigns((previous) => ({ ...previous, [id]: design })),
+            onElementUpdate: (element) => {
+              // An unsaved local edit wins until this administrator saves or leaves it.
+              if (draftsRef.current[element.id]) return;
+              instance.current?.update([element]);
+              setData((current) => current && {
+                ...current,
+                walls: current.walls.map((wall) => {
+                  const others = wall.elements.filter((e) => e.id !== element.id);
+                  return { ...wall, elements: wall.id === element.wall ? [...others, element] : others };
+                }),
+              });
+            },
           },
         });
       })

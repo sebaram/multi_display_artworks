@@ -3,7 +3,8 @@ import {io} from 'socket.io-client';
 import {avatarSocketParser} from '../../src/avatar/socket-parser';
 import {ROOM} from './helpers';
 const room=process.env.AVATAR_TRACKING_ROOM || ROOM;
-for(const count of [20,50]) test(`a late observer decodes a room snapshot containing ${count} complete binary avatar poses`,async({page,request})=>{
+const count=50;
+test(`a late observer decodes a room snapshot containing ${count} complete binary avatar poses`,async({page,request})=>{
   test.setTimeout(45000);const clients:any[]=[];
   try {
     for(let i=0;i<count;i++) {

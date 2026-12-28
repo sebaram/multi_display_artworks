@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove the CI test that played a real YouTube video, because YouTube refuses CI machines unpredictably. The controlled-player test stays. Remove the duplicate `gallery-regression` job and the 20-avatar repeat of the 50-avatar test.
 - Make FLAME 2023 Open the offline avatar-export default, project sample expression coefficients into its basis and identify the model variant/hash in experiment records. Keep the original package intact and sample redistribution review separate from the Open model license.
 
 - Restore desktop WASD after toolbar/map focus without taking keys from form fields or open dialogs.

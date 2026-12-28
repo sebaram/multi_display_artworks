@@ -3,6 +3,8 @@ import importlib.util
 import copy
 import hashlib
 import json
+import socket
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -291,6 +293,21 @@ class SafetyChecks(unittest.TestCase):
                       [dict(before[0], indexes=[dict(name, unique=False), kind])], before + [{"name": "extra", "count": 0, "indexes": []}]):
             with self.subTest(after=after), self.assertRaises(self.release.ReleaseError):
                 self.release.compare_restored(before, after)
+
+    @unittest.skipUnless(sys.platform == "linux", "Port reuse rules differ outside the Linux host")
+    def test_port_check_ignores_closed_visitors_but_not_a_running_service(self):
+        with socket.socket() as service:
+            service.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # As Docker's port forwarder does.
+            service.bind(("127.0.0.1", 0))
+            service.listen()
+            port = service.getsockname()[1]
+            with socket.create_connection(("127.0.0.1", port)) as visitor:
+                accepted, _ = service.accept()
+                with self.assertRaises(self.release.ReleaseError):
+                    self.release.require_port_free(port)
+                accepted.close()
+                visitor.recv(1)
+        self.release.require_port_free(port)
 
     def test_uid1000_probe_needs_no_fork_or_identity_change(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as root:

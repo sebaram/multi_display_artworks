@@ -99,6 +99,8 @@ def compose(path):
 def require_port_free(port):
     try:
         with socket.socket() as probe:
+            # Connections closed in the last minute are not a running service; a listener still fails this bind.
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
     except OSError:
         raise ReleaseError("A required private loopback port is already occupied") from None

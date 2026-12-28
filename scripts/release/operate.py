@@ -332,6 +332,15 @@ def mongo_summary(env, container=MONGO, isolated=False):
     return json.loads(command(["docker", "exec", "-i", container, "mongosh", "--quiet", "--nodb", "--file", "/dev/stdin"], data=script.encode()))
 
 
+def compare_restored(before, after):
+    # A restore may rebuild the same indexes in another order; anything else is a real difference.
+    def view(summary):
+        return {item["name"]: (item["count"], sorted(json.dumps(index, sort_keys=True) for index in item["indexes"])) for item in summary}
+    old, new = view(before), view(after)
+    changed = sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
+    require(not changed, "Restored collection counts/indexes differ from the paired snapshot: " + ", ".join(changed))
+
+
 def require_snapshot_space(directory, app, env):
     script = "const d=connect(" + json.dumps(env["MONGODB_URI"]) + "); const s=d.stats(); print(JSON.stringify({bytes:Math.max(s.dataSize,s.storageSize)+s.indexSize}));"
     database_bytes = json.loads(command(["docker", "exec", "-i", MONGO, "mongosh", "--quiet", "--nodb", "--file", "/dev/stdin"], data=script.encode()))["bytes"]
@@ -451,8 +460,7 @@ def staging(directory, token, role, image, mongo_image, env, app):
     wait_mongo(mongo_name)
     with (directory / "snapshot" / "mongo.archive.gz").open("rb") as source:
         stream_command(["docker", "exec", "-i", mongo_name, "mongorestore", "--archive", "--gzip", "--nsInclude", env["MONGODB_DB"] + ".*"], source=source)
-    require(mongo_summary(env, mongo_name, isolated=True) == json.loads((directory / "snapshot" / "collections.json").read_text()),
-            "Restored collection counts/indexes differ from the paired snapshot")
+    compare_restored(json.loads((directory / "snapshot" / "collections.json").read_text()), mongo_summary(env, mongo_name, isolated=True))
     stage_env = dict(env, MONGODB_URI="mongodb://mongo_container:27017/" + env["MONGODB_DB"], MONGODB_HOST="mongo_container",
                      MONGODB_PORT="27017", WALL_MEDIA_ROOT="/app/wall_media", STREAM_ROOT="/app/streams",
                      SECRET_KEY=secrets.token_urlsafe(48), SECURITY_PASSWORD_SALT=secrets.token_urlsafe(48))

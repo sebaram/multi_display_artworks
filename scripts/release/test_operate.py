@@ -283,6 +283,15 @@ class SafetyChecks(unittest.TestCase):
                 hold.assert_called_once_with(args.attempt_dir, allow_published=True)
                 docker.assert_called_once()
 
+    def test_restore_check_ignores_index_order_but_not_real_differences(self):
+        name, kind = {"name": "name_1", "unique": True}, {"name": "_cls_1"}
+        before = [{"name": "webpage", "count": 1, "indexes": [name, kind]}]
+        self.release.compare_restored(before, [{"name": "webpage", "count": 1, "indexes": [kind, name]}])
+        for after in ([], [dict(before[0], count=0)], [dict(before[0], indexes=[name])],
+                      [dict(before[0], indexes=[dict(name, unique=False), kind])], before + [{"name": "extra", "count": 0, "indexes": []}]):
+            with self.subTest(after=after), self.assertRaises(self.release.ReleaseError):
+                self.release.compare_restored(before, after)
+
     def test_uid1000_probe_needs_no_fork_or_identity_change(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as root:
             with patch.object(self.release.os, "geteuid", return_value=1000, create=True), \

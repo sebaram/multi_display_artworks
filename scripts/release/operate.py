@@ -697,6 +697,14 @@ def rollback(args):
     restore_original(args.attempt_dir, original, held["candidate_image"])
 
 
+def setup_lab_room(args):
+    """Add the N5 XR Studio room to the live database, using the published image's own script."""
+    require((args.attempt_dir / "promoted.json").is_file(), "Publish this attempt before adding the lab room")
+    load_hold(args.attempt_dir, allow_published=True)
+    # The script only creates missing pieces, so repeating it is safe. It prints public page links only.
+    print(command(["docker", "exec", CONTAINER, "python", "scripts/setup_lab_room.py", "--furniture"]).decode(), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -720,6 +728,8 @@ def main():
     revert = sub.add_parser("rollback", help="Restore this attempt's exact original image/config from its held or published candidate")
     revert.add_argument("--attempt-dir", type=Path, required=True)
     revert.add_argument("--manual-rollback-approved", action="store_true")
+    lab = sub.add_parser("setup-lab-room", help="Add the N5 XR Studio room to the published site; existing pieces stay unchanged")
+    lab.add_argument("--attempt-dir", type=Path, required=True)
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -738,7 +748,8 @@ def main():
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise ReleaseError("Another release operation holds the host lock") from None
-            {"prepare": prepare, "deploy": deploy, "promote": promote, "rollback": rollback}[args.operation](args)
+            {"prepare": prepare, "deploy": deploy, "promote": promote, "rollback": rollback,
+             "setup-lab-room": setup_lab_room}[args.operation](args)
     except (ReleaseError, OSError, ValueError, KeyError) as error:
         # OSError/JSON errors can include secret file contents/paths: expose only our fixed messages.
         print(str(error) if isinstance(error, ReleaseError) else "Host operation failed; release remains gated. Inspect private host files.", file=sys.stderr)

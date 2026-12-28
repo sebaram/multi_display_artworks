@@ -11,7 +11,8 @@ import urllib.request
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OPERATIONS = ("inventory", "prepare", "accept-staging", "close-staging", "abandon-staging", "hold", "accept-private", "promote", "rollback")
+OPERATIONS = ("inventory", "prepare", "accept-staging", "close-staging", "abandon-staging", "hold", "accept-private", "promote", "rollback", "setup-lab-room")
+CONTAINER = "metamuseum_container"
 
 
 class DispatchError(Exception):
@@ -119,6 +120,15 @@ def candidate_image(directory, sha, repository):
     return image["Id"]
 
 
+def production_baseline(releases, running_image):
+    """Identify the live version by the host's own record of the promotion that published it."""
+    for path in sorted(releases.glob("*/*/promoted.json")):
+        record = json.loads(path.read_text())
+        if record.get("candidate_image") == running_image:
+            return validate_sha(record.get("candidate_sha")), path
+    raise DispatchError("The running production image has no promotion record on this host")
+
+
 def helper(name, args):
     # The reviewed helpers print fixed summaries; raw Docker/env diagnostics stay private.
     result = subprocess.run([sys.executable, str(ROOT / "scripts/release" / name), *map(str, args)])
@@ -135,8 +145,8 @@ def execute(args):
             print(safe_inventory)
         return
     directory, attempt = release_paths(Path.home(), args.release_id, args.attempt_id)
-    needs_attempt = args.operation in ("accept-private", "promote", "rollback")
-    require(bool(attempt) == needs_attempt, "Provide an explicit attempt_id only for accept-private, promote or rollback")
+    needs_attempt = args.operation in ("accept-private", "promote", "rollback", "setup-lab-room")
+    require(bool(attempt) == needs_attempt, "Provide an explicit attempt_id only for accept-private, promote, rollback or setup-lab-room")
     # Rollback is bound by the captured attempt; new CI or a newer master never blocks recovery.
     sha = validate_sha(args.candidate_sha) if args.operation != "rollback" else None
     if args.operation == "abandon-staging":
@@ -154,16 +164,10 @@ def execute(args):
             assert_record_candidate(record, sha)
     if args.operation == "prepare":
         require(not directory.exists(), "Preparation requires a new release_id")
-        evidence = ROOT / "docs/releases/legacy-production-verification.json"
-        baseline = json.loads(evidence.read_text())
-        verification = baseline.get("verification", {})
-        require(baseline.get("preservation_branch") == "legacy-flask" and
-                verification.get("expected_files", 0) > 0 and verification.get("expected_files") == verification.get("running_files") == verification.get("matching_files") and
-                all(verification.get(key) == [] for key in ("mismatched_files", "missing_files", "extra_files")) and
-                re.fullmatch(r"sha256:[0-9a-f]{64}", baseline.get("running_image_id", "")), "Verified legacy production source/image evidence is incomplete")
-        old_sha = validate_sha(baseline.get("source_sha"))
+        running_image = private_command(["docker", "container", "inspect", "--format", "{{.Image}}", CONTAINER])
+        old_sha, evidence = production_baseline(directory.parent, running_image)
         image = candidate_image(args.candidate_dir, sha, args.repository)
-        helper("operate.py", ["prepare", "--release-dir", directory, "--expected-production-image", baseline["running_image_id"],
+        helper("operate.py", ["prepare", "--release-dir", directory, "--expected-production-image", running_image,
                               "--candidate-image", image, "--candidate-sha", sha, "--production-sha", old_sha,
                               "--production-sha-evidence", evidence, "--confirm-exclusive-app-writer"])
     elif args.operation in ("accept-staging", "accept-private", "close-staging"):
@@ -174,6 +178,8 @@ def execute(args):
         verify_checkout(args.candidate_dir, sha)
         helper("operate.py", ["deploy", "--release-dir", directory, "--candidate-compose", args.candidate_dir / "docker-compose.prod.yml",
                               "--manual-cutover-approved", "--confirm-exclusive-app-writer"])
+    elif args.operation == "setup-lab-room":
+        helper("operate.py", ["setup-lab-room", "--attempt-dir", attempt])
     else:
         helper("operate.py", [args.operation, "--attempt-dir", attempt,
                               "--manual-promotion-approved" if args.operation == "promote" else "--manual-rollback-approved"])

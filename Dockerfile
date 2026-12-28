@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 COPY backend/requirements.lock /tmp/requirements.lock
 RUN pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock
 COPY backend/metamuseum/ ./metamuseum/
-COPY scripts/import_wall_presets.py ./scripts/import_wall_presets.py
+COPY scripts/import_wall_presets.py scripts/setup_lab_room.py ./scripts/
 COPY --from=web /build/dist/ ./web/
 RUN mkdir -p wall_media streams && chown -R appuser:appuser wall_media streams
 USER appuser

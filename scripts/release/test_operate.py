@@ -271,6 +271,18 @@ class SafetyChecks(unittest.TestCase):
                 with self.subTest(kind=kind), self.assertRaises(self.release.ReleaseError):
                     self.release.validate_hold_container(held, changed, attempt, published=True)
 
+    def test_lab_room_is_added_only_after_this_attempt_was_published(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as root:
+            args = SimpleNamespace(attempt_dir=Path(root))
+            with patch.object(self.release, "load_hold") as hold, patch.object(self.release, "command", return_value=b"Room") as docker:
+                with self.assertRaises(self.release.ReleaseError):
+                    self.release.setup_lab_room(args)
+                docker.assert_not_called()
+                (args.attempt_dir / "promoted.json").write_text("{}")
+                self.release.setup_lab_room(args)
+                hold.assert_called_once_with(args.attempt_dir, allow_published=True)
+                docker.assert_called_once()
+
     def test_uid1000_probe_needs_no_fork_or_identity_change(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as root:
             with patch.object(self.release.os, "geteuid", return_value=1000, create=True), \

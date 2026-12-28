@@ -1,6 +1,7 @@
 """Create the lab room: one wall per physical display, plus an optional room scan.
 
 Run again with --scan FILE to copy in a new scan and replace the old one. Existing displays keep any corrections.
+--furniture adds the models from tools/studio/generate_furniture.py; pieces already placed stay where they are.
 """
 import argparse
 import shutil
@@ -26,6 +27,19 @@ DISPLAYS = [
     ('N5 XR Studio TV', '-2.1 1.5 -2.7', '0 0 0', 1.43, .81, .06, '#101114', 'builtin:8'),
     ('N5 XR Studio white display 1', '-0.5 1.0 -2.3', '0 0 0', 1.35, .8, .06, '#e8e8e8', 'builtin:10'),
     ('N5 XR Studio white display 2', '1.0 1.0 -2.3', '0 0 0', 1.35, .8, .06, '#e8e8e8', 'builtin:11'),
+]
+
+MODEL_URL = '/static/gltf/n5-xr-studio/'
+FURNITURE = [
+    # name, model, world x, world z, turn in degrees (0 faces the entrance side)
+    ('TV stand', 'tv-stand', -2.1, -2.8, 0), ('white stand 1', 'white-stand', -.5, -2.4, 0),
+    ('white stand 2', 'white-stand', 1.0, -2.4, 0), ('camp bed', 'camp-bed', -.2, -1.5, 0),
+    ('folding screen', 'folding-screen', 2.4, -1.9, -8), ('wood table', 'wood-table', 2.2, -.3, 0),
+    ('round table', 'round-table', .8, .5, 0), ('chair 1', 'office-chair', .7, -.55, 10),
+    ('chair 2', 'office-chair', 1.4, 1.45, 200), ('chair 3', 'office-chair', 2.7, .75, 215),
+    ('stool 1', 'stool', -.6, .8, 15), ('stool 2', 'stool', -.3, .1, -10),
+    ('treadmill', 'treadmill', -.5, 2.7, 180), ('desk', 'desk', 2.4, 2.7, 180),
+    ('bin', 'bin', 1.3, 2.5, 0), ('shelf', 'shelf', -3.2, 1.0, 90),
 ]
 
 
@@ -67,11 +81,21 @@ def set_scan(floor, url):
                                     position='0 0 0', position_x=0., position_y=0., **values))
 
 
+def add_furniture(floor):
+    for name, model, x, z, degrees in FURNITURE:
+        name = f'{ROOM} {name}'
+        if not m_named('gltfs', name):
+            # The floor's local Y points to world -Z.
+            gallery.save('gltfs', dict(name=name, description='Simple model; size and position estimated from photos',
+                wall=str(floor.pk), gltf_url=MODEL_URL + model + '.glb', default_rotation='90 0 0', position=f'{x} {-z} 0',
+                position_x=float(x), position_y=float(-z), position_z=0., rotation_z=float(degrees)))
+
+
 def m_named(resource, name):
     return gallery.model_for(resource).objects(name=name).first()
 
 
-def setup(settings, scan=None):
+def setup(settings, scan=None, furniture=False):
     url = store_scan(settings, Path(scan)) if scan else None
     wall_designs.import_defaults(settings)
     room = m.Room.objects(name=ROOM).first() or gallery.save('rooms', dict(
@@ -95,17 +119,20 @@ def setup(settings, scan=None):
         walls[name] = wall
     if url:
         set_scan(walls['N5 XR Studio floor'], url)
+    if furniture:
+        add_furniture(walls['N5 XR Studio floor'])
     return room, walls
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--scan', metavar='FILE', help='scan file: ' + ' '.join(sorted(MODELS | SPLATS)))
+    parser.add_argument('--furniture', action='store_true', help='add the simple furniture models')
     options = parser.parse_args()
     settings = Settings()
     connect_database(settings)
     try:
-        room, walls = setup(settings, options.scan)
+        room, walls = setup(settings, options.scan, options.furniture)
         print(f'Room: /room?room_id={room.pk}')
         for name, wall in walls.items():
             print(f'{name}: /wall?wall_id={wall.pk}')

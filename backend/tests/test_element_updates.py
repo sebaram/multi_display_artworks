@@ -8,6 +8,7 @@ import anyio
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+STATIC = Path(__file__).resolve().parents[1] / 'metamuseum/static'
 
 @pytest.mark.parametrize('name', ['lab scan.ply', 'lab.glb'])
 def test_lab_room_is_repeatable_and_edits_are_announced(client, database, settings, tmp_path, name):
@@ -41,3 +42,31 @@ def test_unsupported_scan_type_is_refused():
     from setup_lab_room import scan_resource
     with pytest.raises(SystemExit):
         scan_resource('lab.usdz')
+
+
+def test_furniture_uses_shipped_models_and_keeps_moved_pieces(client, database, settings):
+    from metamuseum import models as m
+    from setup_lab_room import FURNITURE, setup
+    setup(settings, furniture=True)
+    chair = m.GLTFmodel.objects.get(name='N5 XR Studio chair 1')
+    m.GLTFmodel.objects(pk=chair.pk).update(set__position_x=0.)
+    setup(settings, furniture=True)
+    pieces = m.GLTFmodel.objects(name__startswith='N5 XR Studio ')
+    assert pieces.count() == len(FURNITURE)
+    assert m.GLTFmodel.objects.get(pk=chair.pk).position_x == 0
+    for piece in pieces:
+        assert (STATIC / piece.gltf_url.removeprefix('/static/')).read_bytes()[:4] == b'glTF'
+
+
+def test_minimap_places_furniture_and_side_walls_where_the_scene_does(client, database, settings):
+    from metamuseum.services import gallery
+    from setup_lab_room import FURNITURE, setup
+    room, _ = setup(settings, furniture=True)
+    room.reload()
+    pieces = {e['name']: e for wall in gallery.scene(room)['wallList'] for e in wall['elements']}
+    for name, _, x, z, _ in FURNITURE:
+        piece = pieces['N5 XR Studio ' + name]
+        assert (piece['world_x'], piece['world_z']) == pytest.approx((x, z))
+    # Same case as localToWorld: a wall turned -90 degrees runs its local +X towards world +Z.
+    side = dict(position='3 1 0', rotation='0 -90 0')
+    assert gallery.floor_plan_point(side, 1, 0) == pytest.approx((3, 1))

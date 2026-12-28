@@ -20,3 +20,6 @@ db-snapshots
 mongo-data
 flask_server
 CLAUDE_FILES
+
+# Room scans: large, and they show the inside of the lab
+backend/metamuseum/static/scans/

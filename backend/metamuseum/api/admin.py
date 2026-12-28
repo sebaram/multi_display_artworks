@@ -1,6 +1,9 @@
+from functools import partial
+
 from anyio import from_thread
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 
+from .. import models as m
 from ..auth import require_admin
 from ..schemas import AdminSchema, DocumentDTO, DocumentPage
 from ..services import gallery as service
@@ -20,6 +23,22 @@ def delete_wall(request, identifier):
     if realtime:
         return from_thread.run(realtime.wall_interactions.physical_mutation, identifier, 'delete')
     service.delete('walls', identifier)
+
+
+def announce_element(request, resource, identifier):
+    """Show a saved artwork change to everyone already in the room or watching its wall."""
+    realtime = getattr(request.app.state, 'realtime', None)
+    if realtime is None or resource not in service.ELEMENTS.values():
+        return
+    document = service.get(resource, identifier)
+    # Parent lists, not the child's reverse link, are authoritative for membership.
+    wall = m.Wall.objects(**{resource: document}).first()
+    if wall is None:
+        return
+    element = dict(service.dto(document), wall=str(wall.pk))
+    room = str(wall.room.pk)
+    from_thread.run(partial(realtime.broadcast, 'element.updated',
+                            dict(room_id=room, wall_id=str(wall.pk), element=element), room_id=room))
 
 
 @router.get('/schema', response_model=AdminSchema, response_model_exclude_none=True)
@@ -47,7 +66,9 @@ def create(resource: str, data: dict = Body(...)):
 def patch(resource: str, identifier: str, request: Request, data: dict = Body(...)):
     if resource == 'walls' and 'room' in data:
         return save_wall(request, identifier, data)
-    return service.dto(service.save(resource, data, identifier))
+    result = service.dto(service.save(resource, data, identifier))
+    announce_element(request, resource, identifier)
+    return result
 
 
 @router.delete('/{resource}/{identifier}', status_code=204)

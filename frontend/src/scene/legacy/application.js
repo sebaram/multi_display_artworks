@@ -26,6 +26,7 @@ const FORWARDED_SOCKET_EVENTS = [
   "wall.design_applied",
   "wall.design_removed",
   "wall.snapshot",
+  "element.updated",
 ];
 
 function allowedCatalog(avatarIds) {

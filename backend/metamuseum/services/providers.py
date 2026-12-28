@@ -298,7 +298,7 @@ def propose_layout(room_id, instruction, timeout):
     return parsed.model_dump()
 
 
-def apply_layout(room_id, arrangements):
+def apply_layout(room_id, arrangements, on_saved=None):
     parsed, walls, elements = validate_layout({'arrangements': arrangements}, room_id)
     results = []
     # Validate the complete proposal before the first mutation.
@@ -309,6 +309,8 @@ def apply_layout(room_id, arrangements):
         if isinstance(element, m.GLTFmodel):
             payload['position_z'] = arr.position_z
         gallery.save(gallery.ELEMENTS[element.wall_element_type], payload, str(element.pk))
+        if on_saved:
+            on_saved(gallery.ELEMENTS[element.wall_element_type], str(element.pk))
         results.append(dict(id=arr.element_id, status='ok'))
     return {'results': results}
 

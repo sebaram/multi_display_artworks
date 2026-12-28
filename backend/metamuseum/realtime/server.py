@@ -370,7 +370,7 @@ class Realtime:
             if not self.wall_interactions.design_changed(event, data, physical_move=physical_wall_move):
                 return
         await self.sio.emit(event, data, room=presence_room(room_id), skip_sid=skip_sid)
-        if event in ('wall.design_applied', 'wall.design_removed', 'wall.interaction_state', 'wall.playback_state'):
+        if event in ('wall.design_applied', 'wall.design_removed', 'wall.interaction_state', 'wall.playback_state', 'element.updated'):
             from .wall_displays import channel
             await self.sio.emit(event, data, room=channel(data['wall_id']), skip_sid=skip_sid)
         if event in ('wall.design_applied', 'wall.design_removed'):

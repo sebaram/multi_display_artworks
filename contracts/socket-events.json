@@ -683,7 +683,7 @@
   },
   "new_wall_events": "Fixed contract in contracts/wall-design-api.md; additive to the unchanged legacy capture.",
   "new_wall_runtime": {
-    "client_events": ["wall.clock", "wall.watch", "wall.interaction", "wall.playback_command"],
+    "client_events": ["wall.clock", "wall.watch", "wall.interaction", "wall.playback_command", "object.move", "objects.reset"],
     "server_events": ["wall.snapshot", "wall.interaction_state", "wall.design_applied", "wall.design_removed", "wall.playback_state"],
     "snapshot": "Valid presence join/reconnect emits {room_id,server_time_ms,walls:[{design:AppliedWallDesign,interaction:InteractionState}]} to that SID",
     "clock_ack": "{server_time_ms}; client estimates offset with request midpoint and RTT",

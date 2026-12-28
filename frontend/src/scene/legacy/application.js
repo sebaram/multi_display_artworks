@@ -2,8 +2,6 @@ import { AVATAR_CATALOG } from "./avatar-catalog.js";
 import { createAvatarEntity } from "./avatar-renderer.js";
 import { mountProfilePanel } from "./profile-panel.js";
 import { normalizeProfile } from "./profile-store.js";
-import { mountMinimap } from "./minimap.js";
-import { mountMobileGuidance } from "./mobile-guidance.js";
 import { createRoomState } from "./core/room-state.js";
 import { createSocketClient } from "./core/socket-client.js";
 import { createPoseBuffer } from "./core/pose-buffer.js";
@@ -27,6 +25,8 @@ const FORWARDED_SOCKET_EVENTS = [
   "wall.design_removed",
   "wall.snapshot",
   "element.updated",
+  "object.moved",
+  "objects.state",
 ];
 
 function allowedCatalog(avatarIds) {
@@ -241,36 +241,6 @@ export function bootstrapRoomRealtime({
     state,
     poseBuffer,
     destroy: socketClient.destroy,
-  };
-}
-
-export function mountRoomControls({ bootstrapData, document, window }) {
-  if (!bootstrapData.roomControlsEnabled) return { destroy() {} };
-
-  const minimap =
-    bootstrapData.boundary == null
-      ? null
-      : mountMinimap({
-          presets: bootstrapData.presets,
-          boundary: bootstrapData.boundary,
-          wallList: bootstrapData.wallList,
-          getCamera: () => document.getElementById("camera"),
-          document,
-          requestAnimationFrame: window.requestAnimationFrame.bind(window),
-          cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-        });
-  const mobileGuidance = mountMobileGuidance({
-    document,
-    matchMedia: window.matchMedia.bind(window),
-  });
-
-  return {
-    minimap,
-    mobileGuidance,
-    destroy() {
-      minimap?.destroy();
-      mobileGuidance.destroy();
-    },
   };
 }
 

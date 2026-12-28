@@ -42,6 +42,7 @@ const fields: Record<string, string> = {
   target_preset: "대상 위치",
   is_active: "활성화",
   effect_type: "효과 유형",
+  movement: "이동 방식",
   target_id: "대상 ID",
   params: "매개변수",
   created_by: "작성자",

@@ -11,12 +11,14 @@ from fixtures.isolated_db import connect, reset_database, URI, DATABASE
 
 
 @pytest.fixture
-def settings():
+def settings(tmp_path_factory):
     from metamuseum.config import Settings
     return Settings(secret_key="deterministic-test-secret-for-new-session",
                            security_password_salt="deterministic-confirmation-salt",
                            mongodb_uri=URI, mongodb_db=DATABASE,
-                           allowed_origins=["http://testserver"])
+                           allowed_origins=["http://testserver"],
+                           # Startup deletes uploads its database does not know, so never use the real folder.
+                           wall_media_root=tmp_path_factory.mktemp("uploads"))
 
 
 @pytest.fixture

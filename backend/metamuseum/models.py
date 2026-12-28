@@ -195,6 +195,8 @@ class WallElement(Document):
     rotation_x = FloatField(default=0.0)
     rotation_y = FloatField(default=0.0)
     rotation_z = FloatField(default=0.0)
+    # Unset means fixed. 'linked' follows a real object; only administrators move it until a tracker exists.
+    movement = StringField(choices=['fixed', 'movable', 'linked'])
 
     def __repr__(self):
         return '<WallElement:{}>'.format(self.name)

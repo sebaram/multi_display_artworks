@@ -88,7 +88,9 @@ def add_furniture(floor):
             # The floor's local Y points to world -Z.
             gallery.save('gltfs', dict(name=name, description='Simple model; size and position estimated from photos',
                 wall=str(floor.pk), gltf_url=MODEL_URL + model + '.glb', default_rotation='90 0 0', position=f'{x} {-z} 0',
-                position_x=float(x), position_y=float(-z), position_z=0., rotation_z=float(degrees)))
+                position_x=float(x), position_y=float(-z), position_z=0., rotation_z=float(degrees),
+                # Chairs and stools get moved in the real room, so visitors must not move their copies.
+                movement='linked' if model in ('office-chair', 'stool') else 'fixed'))
 
 
 def m_named(resource, name):

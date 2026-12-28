@@ -24,6 +24,8 @@ export type ElementDTO = DocumentDTO & {
   rotation_x?: number;
   rotation_y?: number;
   rotation_z?: number;
+  /** Unset means fixed. */
+  movement?: "fixed" | "movable" | "linked";
   image_url?: string;
   splat_url?: string;
   gltf_url?: string;

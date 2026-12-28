@@ -273,6 +273,8 @@ class Realtime:
         self.wall_interactions = WallInteractions(self)
         from .wall_displays import WallDisplays
         self.wall_displays = WallDisplays(self)
+        from .moves import ObjectMoves
+        self.moves = ObjectMoves(self)
         self._register()
 
     def get_room_visitor(self, sid: str, room_id: str) -> VisitorIdentity | None:
@@ -369,8 +371,10 @@ class Realtime:
         if event in ('wall.design_applied', 'wall.design_removed'):
             if not self.wall_interactions.design_changed(event, data, physical_move=physical_wall_move):
                 return
+        if event == 'element.updated':
+            self.moves.saved(room_id, data['element']['id'])
         await self.sio.emit(event, data, room=presence_room(room_id), skip_sid=skip_sid)
-        if event in ('wall.design_applied', 'wall.design_removed', 'wall.interaction_state', 'wall.playback_state', 'element.updated'):
+        if event in ('wall.design_applied', 'wall.design_removed', 'wall.interaction_state', 'wall.playback_state', 'element.updated', 'object.moved'):
             from .wall_displays import channel
             await self.sio.emit(event, data, room=channel(data['wall_id']), skip_sid=skip_sid)
         if event in ('wall.design_applied', 'wall.design_removed'):
@@ -381,6 +385,8 @@ class Realtime:
         self.wall_interactions.left(sid, event['room_id'])
         await self.voice.left(event['room_id'], event['userId'], sid)
         await self.broadcast('user_left', event, room_id=event['room_id'])
+        if not self.presence.has_room(event['room_id']):
+            await self.moves.clear(event['room_id'])
 
     def _register(self):
         sio = self.sio
@@ -423,6 +429,7 @@ class Realtime:
         @self.on('disconnect')
         async def disconnect(sid, reason=None):
             self.wall_displays.disconnected(sid)
+            self.moves.senders.pop(sid, None)
             await sio._stop_avatar_target(sio.manager.eio_sid_from_sid(sid, '/'))
             self.visitors.pop(sid, None)
             self.admin_sessions.pop(sid, None)
@@ -460,6 +467,7 @@ class Realtime:
                 await sio.emit('voice.displaced', {'room_id': room}, to=displaced)
                 await self.voice.left(room, identity.visitor_id, sid)
             await sio.emit('room_state', {'users': existing, 'room_id': room, 'generation': self.presence.generation(room, sid), 'serverTime': time.time()*1000}, to=sid)
+            await sio.emit('objects.state', self.moves.state(room), to=sid)
             await self.wall_interactions.joined(sid, room)
             if not self.get_room_visitor(sid, room) or self.stopping:
                 return

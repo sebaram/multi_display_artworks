@@ -1,149 +1,171 @@
 import { translate as t, subscribeLocale } from '../../app/locale-state.js';
 
-const ELEMENT_COLORS = {
-  image: '#4CAF50',
-  gaussian_splat: '#FF9800',
-  webpage: '#00BCD4',
-  gltf: '#9C27B0',
+const COLORS = {
+  display: '#7FB2FF',
+  fixed: '#8B93A7',
+  movable: '#FFB74D',
+  linked: '#CE93D8',
+  preset: '#FFD700',
+  me: '#00E676',
 };
+const PADDING = 6;
 
 function positionParts(value) {
-  if (typeof value === 'string') {
-    const [x = 0, y = 0, z = 0] = value.split(' ').map(Number);
-    return { x, y, z };
-  }
+  const [x = 0, , z = 0] = typeof value === 'string' ? value.split(' ').map(Number) : [value?.x, 0, value?.z];
+  return { x: Number(x) || 0, z: Number(z) || 0 };
+}
+
+/** One scale for both axes, so distances and angles look as they are in the room. */
+export function planView(boundary, width, height) {
+  const [minX, maxX, minZ, maxZ] = ['min_x', 'max_x', 'min_z', 'max_z'].map((key) => Number(boundary[key]));
+  const rangeX = maxX - minX || 1, rangeZ = maxZ - minZ || 1;
+  const scale = Math.min((width - 2 * PADDING) / rangeX, (height - 2 * PADDING) / rangeZ);
+  const left = (width - rangeX * scale) / 2, top = (height - rangeZ * scale) / 2;
   return {
-    x: Number(value?.x) || 0,
-    y: Number(value?.y) || 0,
-    z: Number(value?.z) || 0,
+    left, top, width: rangeX * scale, height: rangeZ * scale, area: rangeX * rangeZ,
+    toScreen: (x, z) => ({ x: left + (x - minX) * scale, y: top + (z - minZ) * scale }),
+    toWorld: (x, y) => ({
+      x: Math.max(minX, Math.min(maxX, minX + (x - left) / scale)),
+      z: Math.max(minZ, Math.min(maxZ, minZ + (y - top) / scale)),
+    }),
   };
 }
 
-function drawRoomMap(context, width, height, { presets, boundary, wallList, camera }) {
-  const minX = Number(boundary.min_x);
-  const maxX = Number(boundary.max_x);
-  const minZ = Number(boundary.min_z);
-  const maxZ = Number(boundary.max_z);
-  const rangeX = maxX - minX || 1;
-  const rangeZ = maxZ - minZ || 1;
-  const toScreen = (worldX, worldZ) => ({
-    x: ((Number(worldX) - minX) / rangeX) * width,
-    y: ((Number(worldZ) - minZ) / rangeZ) * height,
+function outlineArea(outline) {
+  return Math.abs(outline.reduce((sum, [x, z], i) => {
+    const [nextX, nextZ] = outline[(i + 1) % outline.length];
+    return sum + x * nextZ - nextX * z;
+  }, 0)) / 2;
+}
+
+/** Smallest objects last: drawn on top and found first. A scan of the whole room is not an object on the plan. */
+function visibleObjects(plan, view) {
+  return plan.objects.filter(({ outline }) => outline.length && outlineArea(outline) < view.area / 2)
+    .sort((a, b) => outlineArea(b.outline) - outlineArea(a.outline));
+}
+
+export function objectAt(plan, view, x, y) {
+  const tolerance = 5;
+  return visibleObjects(plan, view).reverse().find(({ outline }) => {
+    const points = outline.map(([worldX, worldZ]) => view.toScreen(worldX, worldZ));
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+      const a = points[i], b = points[j];
+      if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+      const along = length ? Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / length)) : 0;
+      if (Math.hypot(x - a.x - along * (b.x - a.x), y - a.y - along * (b.y - a.y)) <= tolerance) return true;
+    }
+    return inside;
   });
+}
+
+function drawRoomMap(context, width, height, { presets, boundary, plan, labels, hovered }) {
+  const view = planView(boundary, width, height);
+  const { toScreen } = view;
+  const trace = (outline) => {
+    context.beginPath();
+    outline.forEach(([x, z], index) => {
+      const point = toScreen(x, z);
+      if (index) context.lineTo(point.x, point.y);
+      else context.moveTo(point.x, point.y);
+    });
+    context.closePath();
+  };
+  const centre = (outline) => {
+    const points = outline.map(([x, z]) => toScreen(x, z));
+    const middle = (key) => (Math.min(...points.map((p) => p[key])) + Math.max(...points.map((p) => p[key]))) / 2;
+    return { x: middle('x'), y: middle('y') };
+  };
+  const names = [];
 
   context.clearRect(0, 0, width, height);
   context.fillStyle = 'rgba(20,25,50,0.95)';
   context.fillRect(0, 0, width, height);
-
-  const topLeft = toScreen(minX, minZ);
-  const bottomRight = toScreen(maxX, maxZ);
+  context.fillStyle = 'rgba(255,255,255,0.06)';
+  context.fillRect(view.left, view.top, view.width, view.height);
   context.strokeStyle = 'rgba(255,255,255,0.35)';
   context.lineWidth = 1;
-  context.strokeRect(
-    topLeft.x,
-    topLeft.y,
-    bottomRight.x - topLeft.x,
-    bottomRight.y - topLeft.y,
-  );
+  context.strokeRect(view.left, view.top, view.width, view.height);
 
-  context.strokeStyle = 'rgba(255,255,255,0.15)';
-  context.setLineDash([3, 3]);
-  const center = toScreen(0, 0);
-  context.beginPath();
-  context.moveTo(center.x, topLeft.y);
-  context.lineTo(center.x, bottomRight.y);
-  context.moveTo(topLeft.x, center.y);
-  context.lineTo(bottomRight.x, center.y);
-  context.stroke();
-  context.setLineDash([]);
+  visibleObjects(plan, view).forEach((object) => {
+    const active = object.selected || object.id === hovered;
+    trace(object.outline);
+    context.globalAlpha = active ? 0.95 : 0.6;
+    context.fillStyle = COLORS[object.movement] ?? COLORS.fixed;
+    context.fill();
+    context.globalAlpha = 1;
+    context.strokeStyle = active ? '#FFFFFF' : COLORS[object.movement] ?? COLORS.fixed;
+    context.lineWidth = active ? 2 : 1;
+    context.stroke();
+    names.push({ text: object.name, at: centre(object.outline), color: '#FFFFFF', first: active });
+  });
 
-  wallList.forEach((wall) => {
-    const wallPosition = positionParts(wall.position);
-    const wallWidth = Number(wall.width) || 2;
-    const rotationY = positionParts(wall.rotation).y;
-    const degrees = Math.abs(rotationY % 180);
-    let x1;
-    let x2;
-    let z1;
-    let z2;
-
-    if (degrees < 45 || degrees > 135) {
-      x1 = wallPosition.x - wallWidth / 2;
-      x2 = wallPosition.x + wallWidth / 2;
-      z1 = wallPosition.z;
-      z2 = wallPosition.z;
-    } else {
-      x1 = wallPosition.x;
-      x2 = wallPosition.x;
-      z1 = wallPosition.z - wallWidth / 2;
-      z2 = wallPosition.z + wallWidth / 2;
-    }
-
-    const first = toScreen(x1, z1);
-    const second = toScreen(x2, z2);
-    if (wall.surface_type === 'floor') {
-      const rectX = Math.min(first.x, second.x);
-      const rectY = Math.min(first.y, second.y);
-      const rectWidth = Math.max(Math.abs(second.x - first.x), 4);
-      const rectHeight = Math.max(Math.abs(second.y - first.y), 4);
-      context.fillStyle = 'rgba(60,90,180,0.25)';
-      context.fillRect(rectX, rectY, rectWidth, rectHeight);
-      context.strokeStyle = 'rgba(80,120,255,0.5)';
-      context.lineWidth = 1;
-      context.strokeRect(rectX, rectY, rectWidth, rectHeight);
-    } else {
-      context.strokeStyle = 'rgba(120,160,255,0.8)';
-      context.lineWidth = 2;
-      context.beginPath();
-      context.moveTo(first.x, first.y);
-      context.lineTo(second.x, second.y);
-      context.stroke();
-    }
-
-    (wall.elements ?? []).forEach((element) => {
-      const marker = toScreen(element.world_x, element.world_z);
-      context.fillStyle = ELEMENT_COLORS[element.type] ?? '#FFFFFF';
-      context.beginPath();
-      context.arc(marker.x, marker.y, 4, 0, Math.PI * 2);
-      context.fill();
-      context.strokeStyle = 'rgba(0,0,0,0.5)';
-      context.lineWidth = 1;
-      context.stroke();
-      context.fillStyle = 'rgba(255,255,255,0.9)';
-      context.font = '6px sans-serif';
-      context.fillText(String(element.name ?? '').slice(0, 8), marker.x + 5, marker.y + 3);
-    });
+  plan.surfaces.filter(({ flat, outline }) => !flat && outline.length).forEach((surface) => {
+    trace(surface.outline);
+    context.strokeStyle = COLORS.display;
+    context.lineWidth = 3;
+    context.stroke();
+    names.push({ text: surface.name, at: centre(surface.outline), color: COLORS.display, first: true });
   });
 
   presets.forEach((preset) => {
     const position = positionParts(preset.position);
-    const marker = toScreen(position.x, position.z);
-    context.fillStyle = preset.is_default ? '#FFD700' : '#64B5F6';
+    const at = toScreen(position.x, position.z);
+    context.strokeStyle = COLORS.preset;
+    context.lineWidth = 1.5;
     context.beginPath();
-    context.arc(marker.x, marker.y, 3.5, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = 'rgba(255,255,255,0.8)';
-    context.font = '7px sans-serif';
-    context.fillText(String(preset.name ?? '').slice(0, 6), marker.x + 5, marker.y + 3);
+    context.arc(at.x, at.y, 3.5, 0, Math.PI * 2);
+    context.stroke();
+    names.push({ text: preset.name, at, color: COLORS.preset });
   });
 
-  const cameraPosition = camera?.getAttribute?.('position');
-  if (!cameraPosition) return;
+  const person = ({ x, z, heading }, color, size) => {
+    const at = toScreen(x, z);
+    context.save();
+    context.translate(at.x, at.y);
+    context.rotate(heading);
+    context.beginPath();
+    context.moveTo(0, -size);
+    context.lineTo(size * 0.7, size * 0.7);
+    context.lineTo(0, size * 0.35);
+    context.lineTo(-size * 0.7, size * 0.7);
+    context.closePath();
+    context.fillStyle = color;
+    context.fill();
+    context.strokeStyle = 'rgba(0,0,0,0.7)';
+    context.lineWidth = 1;
+    context.stroke();
+    context.restore();
+    return at;
+  };
+  const size = labels ? 9 : 6;
+  plan.people.forEach((other) => {
+    const at = person(other, other.color || '#FFFFFF', size);
+    names.push({ text: other.name, at, color: '#FFFFFF', first: true });
+  });
+  if (plan.me) names.push({ text: t('나', 'You'), at: person(plan.me, COLORS.me, size), color: COLORS.me, first: true });
 
-  const player = toScreen(cameraPosition.x, cameraPosition.z);
-  context.fillStyle = '#00E676';
-  context.beginPath();
-  context.arc(player.x, player.y, 4, 0, Math.PI * 2);
-  context.fill();
-
-  const rotation = camera.getAttribute('rotation') ?? {};
-  const radians = -(Number(rotation.y) || 0) * Math.PI / 180;
-  context.strokeStyle = '#00E676';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(player.x, player.y);
-  context.lineTo(player.x + Math.sin(radians) * 8, player.y - Math.cos(radians) * 8);
-  context.stroke();
+  if (!labels) return;
+  context.font = '12px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const placed = [];
+  names.sort((a, b) => Number(!!b.first) - Number(!!a.first)).forEach(({ text, at, color }) => {
+    const label = String(text ?? '');
+    const half = context.measureText(label).width / 2 + 2;
+    const x = Math.max(half, Math.min(width - half, at.x));
+    // Take the first free spot; an object without one is still named on hover.
+    const y = [at.y + 16, at.y - 16, at.y].find((candidate) => candidate > 7 && candidate < height - 7
+      && !placed.some((other) => Math.abs(other.x - x) < other.half + half && Math.abs(other.y - candidate) < 14));
+    if (!label || y === undefined) return;
+    placed.push({ x, y, half });
+    context.strokeStyle = 'rgba(12,16,35,0.9)';
+    context.lineWidth = 3;
+    context.strokeText(label, x, y);
+    context.fillStyle = color;
+    context.fillText(label, x, y);
+  });
 }
 
 function createLegend(document, label) {
@@ -151,10 +173,12 @@ function createLegend(document, label) {
   label(legend, '지도 범례', 'Map legend', 'aria-label');
   legend.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:12px 0 0;font:13px sans-serif;';
   [
-    ['벽', 'Wall', 'rgba(120,160,255,0.8)'],
-    ['작품', 'Artwork', '#4CAF50'],
-    ['프리셋', 'Preset', '#FFD700'],
-    ['내 위치', 'You', '#00E676'],
+    ['화면·벽', 'Display', COLORS.display],
+    ['고정', 'Fixed', COLORS.fixed],
+    ['이동 가능', 'Movable', COLORS.movable],
+    ['실물 연동', 'Linked to a real object', COLORS.linked],
+    ['지정 위치', 'Saved location', COLORS.preset],
+    ['나', 'You', COLORS.me],
   ].forEach(([ko, en, color]) => {
     const item = document.createElement('li');
     item.style.cssText = 'display:flex;align-items:center;gap:6px;';
@@ -169,11 +193,13 @@ function createLegend(document, label) {
   return legend;
 }
 
+/** @param {any} options */
 export function mountMinimap({
   presets = [],
   boundary,
-  wallList = [],
-  getCamera,
+  getPlan = () => ({ surfaces: [], objects: [], people: [], me: undefined }),
+  onSelect,
+  onGo,
   document,
   requestAnimationFrame,
   cancelAnimationFrame,
@@ -197,8 +223,9 @@ export function mountMinimap({
   canvas.setAttribute('tabindex', '0');
   label(canvas, '확대 방 지도 열기', 'Open expanded room map', 'aria-label');
   label(canvas, '확대 방 지도 열기', 'Open expanded room map', 'title');
-  canvas.width = 110;
-  canvas.height = 110;
+  const pixelRatio = Math.min(2, view?.devicePixelRatio || 1);
+  canvas.width = 110 * pixelRatio;
+  canvas.height = 110 * pixelRatio;
   canvas.style.cssText = 'position:fixed;top:10px;right:10px;width:110px;height:110px;opacity:0.85;border-radius:8px;border:2px solid rgba(255,255,255,0.3);z-index:9999;cursor:pointer;background:rgba(20,20,40,0.9);';
 
   const dialog = document.createElement('dialog');
@@ -222,10 +249,13 @@ export function mountMinimap({
   mapContainer.style.cssText = 'width:100%;min-width:0;';
   const expandedCanvas = document.createElement('canvas');
   expandedCanvas.setAttribute('role', 'img');
-  label(expandedCanvas, '벽, 작품, 프리셋, 내 위치를 표시하는 확대 방 지도', 'Expanded room map showing walls, artworks, presets, and your position', 'aria-label');
-  expandedCanvas.style.cssText = 'display:block;width:100%;max-height:65vh;border-radius:8px;background:rgba(20,20,40,0.95);';
+  label(expandedCanvas, '화면, 물체, 사람을 실제 비율로 표시하는 방 지도', 'Room map showing displays, objects and people to scale', 'aria-label');
+  expandedCanvas.style.cssText = 'display:block;margin:0 auto;border-radius:8px;cursor:pointer;background:rgba(20,20,40,0.95);';
   mapContainer.appendChild(expandedCanvas);
-  dialog.append(header, mapContainer, createLegend(document, label));
+  const hint = document.createElement('p');
+  hint.style.cssText = 'margin:10px 0 0;font:13px sans-serif;color:#c9d1e3;';
+  label(hint, '물체를 누르면 정보를, 바닥을 누르면 그 자리로 이동합니다.', 'Click an object for its details, or the floor to go there.');
+  dialog.append(header, mapContainer, hint, createLegend(document, label));
   const unsubscribeLocale = subscribeLocale(() => labels.forEach(update => update()));
 
   document.body.append(canvas, dialog);
@@ -235,19 +265,45 @@ export function mountMinimap({
   let destroyed = false;
   let lastPaint = -Infinity;
 
+  let expandedSize = { width: 280, height: 280 }, hovered;
+
   function sizeExpandedCanvas() {
     const measured = mapContainer.getBoundingClientRect?.().width || mapContainer.clientWidth || 640;
-    const width = Math.max(280, Math.min(Math.floor(measured), 760));
-    expandedCanvas.width = width;
-    expandedCanvas.height = width;
+    const ratio = ((boundary.max_z - boundary.min_z) || 1) / ((boundary.max_x - boundary.min_x) || 1);
+    const width = Math.floor(Math.max(200, Math.min(measured, 760, ((view?.innerHeight || 900) * 0.8 - 210) / ratio)));
+    expandedSize = { width, height: Math.floor(Math.max(120, width * ratio)) };
+    expandedCanvas.width = expandedSize.width * pixelRatio;
+    expandedCanvas.height = expandedSize.height * pixelRatio;
+    expandedCanvas.style.width = `${expandedSize.width}px`;
+    expandedCanvas.style.height = `${expandedSize.height}px`;
   }
 
   function render() {
-    const state = { presets, boundary, wallList, camera: getCamera() };
-    drawRoomMap(compactContext, canvas.width, canvas.height, state);
+    const state = { presets, boundary, plan: getPlan() };
+    compactContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    drawRoomMap(compactContext, 110, 110, state);
     if (dialog.open) {
-      drawRoomMap(expandedContext, expandedCanvas.width, expandedCanvas.height, state);
+      expandedContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      drawRoomMap(expandedContext, expandedSize.width, expandedSize.height, { ...state, labels: true, hovered });
     }
+  }
+
+  function pointed(event) {
+    const rect = expandedCanvas.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    const mapView = planView(boundary, expandedSize.width, expandedSize.height);
+    return { object: objectAt(getPlan(), mapView, x, y), floor: mapView.toWorld(x, y) };
+  }
+
+  function onMapMove(event) {
+    hovered = pointed(event).object?.id;
+  }
+
+  function onMapClick(event) {
+    const { object, floor } = pointed(event);
+    closeDialog();
+    if (object) onSelect?.(object.id);
+    else onGo?.(floor.x, floor.z);
   }
 
   function tick(time = 0) {
@@ -308,6 +364,8 @@ export function mountMinimap({
 
   canvas.addEventListener('click', openDialog);
   canvas.addEventListener('keydown', onCanvasKeydown);
+  expandedCanvas.addEventListener('pointermove', onMapMove);
+  expandedCanvas.addEventListener('click', onMapClick);
   closeButton.addEventListener('click', closeDialog);
   dialog.addEventListener('click', onDialogClick);
   dialog.addEventListener('keydown', onDialogKeydown);

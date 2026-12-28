@@ -67,6 +67,9 @@ export default function Room({
     image: t("이미지", "Image"), gaussian_splat: t("가우시안 스플랫", "Gaussian splat"),
     gltf: t("3D 모델", "3D model"), webpage: t("웹페이지", "Webpage"),
   };
+  const movementLabels: Record<string, string> = {
+    movable: t("이동 가능", "Movable"), linked: t("실물 연동", "Linked"),
+  };
   const [ai, setAI] = useState(false);
   const [youtube, setYouTube] = useState<
     { wallId: string; layerId: string; route: string } | undefined
@@ -98,6 +101,18 @@ export default function Room({
   dataRef.current = data;
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
+  // Where visitors have moved objects to; the saved place stays in data.
+  const [moves, setMoves] = useState<Record<string, { position_x: number; position_y: number }>>({});
+  const movesRef = useRef(moves);
+  function storeMoves(next: typeof moves) {
+    movesRef.current = next;
+    setMoves(next);
+  }
+  function forgetMove(id: string) {
+    if (!movesRef.current[id]) return;
+    const { [id]: _, ...rest } = movesRef.current;
+    storeMoves(rest);
+  }
   const aiPreview = useRef<ElementDTO[]>([]);
   const aiOwner = useRef<{
     route: string;
@@ -194,6 +209,7 @@ export default function Room({
     setReady(false);
     setDrafts({});
     setLiveDesigns({});
+    storeMoves({});
     setYouTube(undefined);
     setAI(false);
     aiOwner.current = null;
@@ -319,7 +335,19 @@ export default function Room({
             onReady: () => setReady(true),
             onDesignChange: (id, design) =>
               setLiveDesigns((previous) => ({ ...previous, [id]: design })),
+            onMoves: (list, complete) => {
+              const next = complete ? {} : { ...movesRef.current };
+              for (const { element_id, position_x, position_y } of list) next[element_id] = { position_x, position_y };
+              const changed = new Set([...list.map((move) => move.element_id), ...(complete ? Object.keys(movesRef.current) : [])]);
+              storeMoves(next);
+              const saved = (dataRef.current || data).walls.flatMap((wall) => wall.elements);
+              instance.current?.update([...changed].flatMap((id) => {
+                const place = next[id] || draftsRef.current[id] || saved.find((element) => element.id === id);
+                return place ? [{ id, position_x: place.position_x, position_y: place.position_y } as ElementDTO] : [];
+              }));
+            },
             onElementUpdate: (element) => {
+              forgetMove(element.id);
               // An unsaved local edit wins until this administrator saves or leaves it.
               if (draftsRef.current[element.id]) return;
               instance.current?.update([element]);
@@ -379,7 +407,8 @@ export default function Room({
     if (!selected || !draft) return;
     const next = { ...draft, ...p };
     setDrafts((d) => ({ ...d, [selected]: next }));
-    instance.current?.update([next]);
+    // Editing anything but the place must not pull a moved object back.
+    instance.current?.update([p.position_x === undefined && p.position_y === undefined ? { ...next, ...moves[selected] } : next]);
     setStatus("");
   }
   useEffect(() => {
@@ -456,14 +485,17 @@ export default function Room({
         <button aria-expanded={list} onClick={() => setList(!list)}>
           {t("작품 목록", "Artwork list")} <span>{elements.length}</span>
         </button>
-        <button
-          onClick={async () => {
-            await navigator.clipboard?.writeText(location.href);
-            setStatus(t("전시 링크를 복사했습니다.", "Exhibition link copied."));
-          }}
-        >
-          {t("링크 공유 ↗", "Share link ↗")}
-        </button>
+        {/* A room has its own Share button with a QR code in the toolbar. */}
+        {mode !== "room" && (
+          <button
+            onClick={async () => {
+              await navigator.clipboard?.writeText(location.href);
+              setStatus(t("전시 링크를 복사했습니다.", "Exhibition link copied."));
+            }}
+          >
+            {t("링크 공유 ↗", "Share link ↗")}
+          </button>
+        )}
       </div>
       <div className="room-hud">
         <Status loading={loading} error={localizeRoomMessage(error)} />
@@ -477,7 +509,14 @@ export default function Room({
         )}
         {status && !draft && <p role="status">{localizeRoomMessage(status)}</p>}
       </div>
-      <div id="room-toolbar" className="room-toolbar"><LanguageSwitcher /></div>
+      <div id="room-toolbar" className="room-toolbar">
+        <LanguageSwitcher />
+        {mode === "room" && Object.keys(moves).length > 0 && (
+          <button onClick={() => instance.current?.emit("objects.reset", { room_id: data?.roomId })}>
+            {t("옮긴 물체 원위치", "Reset moved objects")}
+          </button>
+        )}
+      </div>
       <MobileJoystick key={route}
         disabled={!ready || !!draft || list || ai || !!youtube || captureLocation || !!data?.isArMarker || !!data?.isArCompanion}
         onMove={(forward, right) => instance.current?.move(forward, right)} />
@@ -652,7 +691,10 @@ export default function Room({
               <span>{e.wall_element_type === "image" ? "▧" : "◇"}</span>
               <span>
                 {e.name}
-                <small>{typeLabels[e.wall_element_type] || e.wall_element_type}</small>
+                <small>
+                  {typeLabels[e.wall_element_type] || e.wall_element_type}
+                  {e.movement && e.movement !== "fixed" && ` · ${movementLabels[e.movement]}`}
+                </small>
               </span>
             </button>
           ))}
@@ -727,6 +769,12 @@ export default function Room({
             </button>
           </div>
           <p>{draft.description}</p>
+          {draft.movement === "movable" && (
+            <p className="muted">{t("끌어서 옮길 수 있습니다. 모두 나가면 원래 위치로 돌아갑니다.", "Drag to move it. It returns to its set place when everyone has left.")}</p>
+          )}
+          {draft.movement === "linked" && (
+            <p className="muted">{t("실제 물체의 위치를 나타냅니다.", "Shows where the real object is.")}</p>
+          )}
           {draft.wall_element_type === "image" && (
             <img
               className="artwork-preview"
@@ -779,6 +827,7 @@ export default function Room({
                     "splat_url",
                     "gltf_url",
                     "webpage_url",
+                    "movement",
                   ];
                   const body = Object.fromEntries(
                     fields
@@ -794,6 +843,7 @@ export default function Room({
                     )),
                     wall: draft.wall,
                   };
+                  forgetMove(draft.id);
                   instance.current?.update([saved]);
                   setStatus(t("저장했습니다.", "Saved."));
                   setDrafts((d) => {
@@ -832,6 +882,22 @@ export default function Room({
                   onChange={(e) => patch({ name: e.target.value })}
                 />
               </label>
+              <label>
+                {t("이동 방식", "Who can move it")}
+                <select
+                  value={draft.movement || "fixed"}
+                  onChange={(e) => patch({ movement: e.target.value as ElementDTO["movement"] })}
+                >
+                  <option value="fixed">{t("고정 · 관리자만", "Fixed · administrators only")}</option>
+                  <option value="movable">{t("이동 가능 · 방문자 누구나", "Movable · any visitor")}</option>
+                  <option value="linked">{t("실물 연동 · 실제 물체를 따름", "Linked · follows the real object")}</option>
+                </select>
+              </label>
+              {moves[draft.id] && (
+                <button type="button" onClick={() => patch(moves[draft.id])}>
+                  {t("현재 위치를 원래 위치로 사용", "Use current place as set place")}
+                </button>
+              )}
               <div className="field-grid">
                 {[
                   "position_x",

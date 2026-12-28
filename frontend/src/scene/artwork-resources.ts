@@ -363,9 +363,15 @@ export function createArtworkSource({
       object.updateWorldMatrix?.(true, true);
       const determinant = object.matrixWorld.determinant();
       if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return;
-      const bound = new THREE.Box3().setFromObject(source.object3D);
+      // Measure in the artwork's own frame; going through world axes would inflate a turned object.
+      const toLocal = object.matrixWorld.clone().invert(), bound = new THREE.Box3();
+      source.object3D.traverse((mesh: any) => {
+        const owner = mesh.boundingBox !== undefined ? mesh : mesh.geometry;
+        if (!owner) return;
+        if (!owner.boundingBox) owner.computeBoundingBox();
+        bound.union(owner.boundingBox.clone().applyMatrix4(toLocal.clone().multiply(mesh.matrixWorld)));
+      });
       if (!bound.isEmpty()) {
-        bound.applyMatrix4(object.matrixWorld.clone().invert());
         if ([...bound.min.toArray(), ...bound.max.toArray()].every(Number.isFinite)) measuredLocal = bound;
       }
     }
@@ -655,6 +661,10 @@ export function createArtworkSource({
     },
     get resident() {
       return resident;
+    },
+    get localBounds(): any {
+      measure();
+      return measuredLocal;
     },
     get bounds(): any {
       measure();

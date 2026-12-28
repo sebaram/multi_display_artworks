@@ -3,6 +3,7 @@ import { translate as t, subscribeLocale } from '../app/i18n';
 import { createWallRenderer } from "../wall-engine";
 import { createLifetime } from "./lifetime";
 import { elementPosition, vector } from "./coordinates";
+import { floorOutline } from "./floor-plan";
 import { animationTime, mediaTime, createServerClock } from "./clocks";
 import { registerLocationComponents } from "./location-features.js";
 import { mountAR } from "./ar";
@@ -33,6 +34,8 @@ type Services = {
   onReady?: () => void;
   onDesignChange?: (wallId: string, design: any) => void;
   onElementUpdate?: (element: ElementDTO) => void;
+  /** Live places of moved objects. When complete, objects not listed are back at their saved place. */
+  onMoves?: (moves: { element_id: string; position_x: number; position_y: number }[], complete: boolean) => void;
 };
 let runtime: Promise<void> | undefined;
 export function loadAFrame() {
@@ -357,7 +360,7 @@ export function mountRoom({
       const root = entity("a-entity", {
         "data-element-id": element.id,
         "data-element-type": element.wall_element_type,
-        class: "artwork",
+        class: element.movement === "movable" ? "artwork movable-object" : "artwork",
         position: elementPosition(element, wall),
         rotation: `${element.rotation_x || 0} ${element.rotation_y || 0} ${element.rotation_z || 0}`,
         scale: `${element.scale_x ?? 1} ${element.scale_y ?? 1} ${element.scale_z ?? 1}`,
@@ -422,13 +425,26 @@ export function mountRoom({
             class: "artwork-source",
           }),
         );
-      const select = () => { if (bootstrap.displayOnly) return; pinnedSelection = element.id; lastResidency = -Infinity; services.onSelect?.(element.id); };
+      const select = () => { if (bootstrap.displayOnly || dragMoved) return; pinnedSelection = element.id; lastResidency = -Infinity; services.onSelect?.(element.id); };
       root.addEventListener("click", select);
       const down = (event: any) => {
-        if (bootstrap.displayOnly || !bootstrap.isAdmin || !event.detail?.intersection) return;
-        services.onSelect?.(element.id);
-        pinnedSelection = element.id; lastResidency = -Infinity;
+        const entry = elementNodes.get(element.id), point = event.detail?.intersection?.point;
+        const shared = entry?.data.movement === "movable";
+        dragMoved = false;
+        if (bootstrap.displayOnly || dragging || !(bootstrap.isAdmin || shared) || !point || !AFRAME) return;
+        if (!shared) { services.onSelect?.(element.id); pinnedSelection = element.id; lastResidency = -Infinity; }
+        const surface = (root.parentElement as Entity).object3D;
+        const normal = new AFRAME.THREE.Vector3(0, 0, 1).applyQuaternion(surface.getWorldQuaternion(new AFRAME.THREE.Quaternion()));
+        const local = surface.worldToLocal(point.clone());
         dragging = element.id;
+        // Slide parallel to the wall or floor at the height that was grabbed, so the object does not jump.
+        grab = {
+          plane: new AFRAME.THREE.Plane().setFromNormalAndCoplanarPoint(normal, point),
+          x: local.x - root.object3D.position.x, y: local.y - root.object3D.position.y,
+        };
+        const cursor = event.detail.cursorEl;
+        controller = cursor && cursor !== scene ? cursor : undefined;
+        controller?.addEventListener("mouseup", mouseUp, { once: true });
         camera.setAttribute("look-controls", "enabled: false");
       };
       root.addEventListener("mousedown", down);
@@ -440,7 +456,37 @@ export function mountRoom({
       elementNodes.set(element.id, { node: root, wall, data: element, source, lastVisible: -Infinity });
     }
   }
-  let dragging: string | undefined;
+  let dragging: string | undefined, dragMoved = false, controller: Entity | undefined;
+  let grab: { plane: any; x: number; y: number } | undefined;
+  let unsentMove: any, moveSentAt = 0;
+  function sendMove() {
+    if (unsentMove) realtime?.client.emit("object.move", unsentMove);
+    unsentMove = undefined; moveSentAt = Date.now();
+  }
+  function dragTo(ray: any) {
+    const entry = elementNodes.get(dragging!);
+    const surface = (entry?.node.parentElement as Entity | undefined)?.object3D;
+    const shared = entry?.data.movement === "movable";
+    if (!entry || !surface || !grab || !(bootstrap.isAdmin || shared)) return;
+    const point = ray.intersectPlane(grab.plane, new AFRAME.THREE.Vector3());
+    if (!point) return;
+    surface.worldToLocal(point);
+    const inside = (value: number, size: number) => Math.max(-size / 2, Math.min(size / 2, value));
+    const patch = {
+      position_x: inside(point.x - grab.x, entry.wall.width),
+      position_y: inside(point.y - grab.y, entry.wall.height),
+    };
+    // A click that trembles a few millimetres is still a click.
+    if (!dragMoved && Math.hypot(patch.position_x - (entry.data.position_x || 0), patch.position_y - (entry.data.position_y || 0)) < 0.02) return;
+    if (patch.position_x === entry.data.position_x && patch.position_y === entry.data.position_y) return;
+    dragMoved = true;
+    entry.data = { ...entry.data, ...patch };
+    entry.node.setAttribute("position", Object.values(elementPosition(entry.data, entry.wall)).join(" "));
+    if (!shared) { services.onDrag?.(dragging!, patch); return; }
+    services.onMoves?.([{ element_id: dragging!, ...patch }], false);
+    unsentMove = { room_id: bootstrap.roomId, element_id: dragging, ...patch };
+    if (Date.now() - moveSentAt >= 50) sendMove();
+  }
   const raycaster = AFRAME ? new AFRAME.THREE.Raycaster() : undefined;
   let moving = [0, 0];
   const moveTimer = window.setInterval(() => {
@@ -466,38 +512,7 @@ export function mountRoom({
       (scene as any).camera,
     );
     if (dragging) {
-      const entry = elementNodes.get(dragging);
-      const parent = entry?.node.parentElement as Entity;
-      if (!entry || !parent?.object3D) return;
-      const normal = new AFRAME.THREE.Vector3(0, 0, 1).applyQuaternion(
-        parent.object3D.getWorldQuaternion(new AFRAME.THREE.Quaternion()),
-      );
-      const plane = new AFRAME.THREE.Plane().setFromNormalAndCoplanarPoint(
-        normal,
-        parent.object3D.getWorldPosition(new AFRAME.THREE.Vector3()),
-      );
-      const point = raycaster.ray.intersectPlane(
-        plane,
-        new AFRAME.THREE.Vector3(),
-      );
-      if (!point) return;
-      parent.object3D.worldToLocal(point);
-      const patch = {
-        position_x: Math.max(
-          -entry.wall.width / 2,
-          Math.min(entry.wall.width / 2, point.x),
-        ),
-        position_y: Math.max(
-          -entry.wall.height / 2,
-          Math.min(entry.wall.height / 2, point.y),
-        ),
-      };
-      entry.data = { ...entry.data, ...patch };
-      entry.node.setAttribute(
-        "position",
-        Object.values(elementPosition(entry.data, entry.wall)).join(" "),
-      );
-      services.onDrag?.(dragging, patch);
+      if (!controller) dragTo(raycaster.ray);
       return;
     }
     if (Date.now() - lastPointer < 50) return;
@@ -524,7 +539,9 @@ export function mountRoom({
     });
   }
   function mouseUp() {
-    dragging = undefined;
+    sendMove();
+    controller?.removeEventListener("mouseup", mouseUp);
+    dragging = grab = controller = undefined;
     if (!bootstrap.isArMarker && !bootstrap.isArCompanion && !bootstrap.displayOnly)
       camera.setAttribute("look-controls", "enabled: true");
   }
@@ -585,7 +602,11 @@ export function mountRoom({
   life.add(() => window.removeEventListener('keydown', resumeKeyboardMovement, true));
   window.addEventListener("pointerup", mouseUp);
   window.addEventListener("blur", mouseUp);
+  window.addEventListener("pointercancel", mouseUp);
+  scene.addEventListener("exit-vr", mouseUp);
   life.add(() => {
+    window.removeEventListener("pointercancel", mouseUp);
+    scene.removeEventListener("exit-vr", mouseUp);
     scene.removeEventListener("pointermove", mouseMove);
     window.removeEventListener("pointerup", mouseUp);
     window.removeEventListener("blur", mouseUp);
@@ -679,6 +700,12 @@ export function mountRoom({
       if (payload?.element?.id) services.onElementUpdate?.(payload.element);
       return;
     }
+    if (name === "object.moved" || name === "objects.state") {
+      const complete = name === "objects.state";
+      const moves = (complete ? payload?.moves || [] : [payload]).filter((move: any) => move.element_id !== dragging);
+      services.onMoves?.(moves, complete);
+      return;
+    }
     const wall = walls.get(payload?.wall_id);
     if (!wall) return;
     if (
@@ -767,6 +794,12 @@ export function mountRoom({
   function render(time = performance.now(), delta = 16) {
     if (life.disposed) return;
     view?.update();
+    const pointer = controller?.components?.raycaster;
+    if (dragging && pointer) {
+      // Its own ray is refreshed only every few frames; read the hand's current pose instead.
+      pointer.updateOriginDirection();
+      dragTo(pointer.raycaster.ray);
+    }
     const xr = !!scene.renderer?.xr?.isPresenting;
     const target = 1000 / (xr ? scene.renderer.xr.getSession?.()?.frameRate || 72 : 60);
     const level = fixedQuality ?? quality.sample(time, delta, target, document.visibilityState !== "hidden");
@@ -837,6 +870,27 @@ export function mountRoom({
     scene.renderer?.forceContextLoss?.();
     scene.remove();
   });
+  // The floor plan reads the live scene, so moved objects need no second bookkeeping.
+  const shortName = (name = "") => {
+    const prefix = `${bootstrap.room?.name || ""} `;
+    const short = name.startsWith(prefix) ? name.slice(prefix.length) : name;
+    return short.charAt(0).toUpperCase() + short.slice(1);
+  };
+  const box = (width: number, height: number, depth: number) => ({
+    min: { x: -width / 2, y: -height / 2, z: -depth / 2 }, max: { x: width / 2, y: height / 2, z: depth / 2 },
+  });
+  (scene as any).galleryPlan = {
+    surfaces: () => [...structures.values()].flatMap(({ wall, node }) => node.object3D ? [{
+      id: wall.id, name: shortName(wall.name), flat: Math.abs(node.object3D.matrixWorld.elements[9]) > 0.7,
+      outline: floorOutline(box(wall.width, wall.height, wall.depth), node.object3D.matrixWorld.elements),
+    }] : []),
+    objects: () => [...elementNodes].flatMap(([id, { node, data, source }]) => node.object3D ? [{
+      id, name: shortName(data.name), movement: data.movement || "fixed", selected: id === pinnedSelection,
+      outline: floorOutline(source?.localBounds || box(data.width || 0.3, data.height || 0.3, 0.02), node.object3D.matrixWorld.elements),
+    }] : []),
+    select: (id: string) => services.onSelect?.(id),
+  };
+  life.add(() => { delete (scene as any).galleryPlan; });
   return {
     scene,
     select(id: string | null) { pinnedSelection = id; lastResidency = -Infinity; },
@@ -923,6 +977,7 @@ export function mountRoom({
           );
         }
         entry.data = { ...entry.data, ...patch };
+        entry.node.classList.toggle("movable-object", entry.data.movement === "movable");
         entry.node.setAttribute(
           "position",
           Object.values(elementPosition(entry.data, entry.wall)).join(" "),

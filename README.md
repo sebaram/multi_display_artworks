@@ -29,6 +29,7 @@ Use the language selector to switch the service interface between **한국어** 
 | Shared state | Same-room pointer reactions and canonical MP4 play/pause/seek, including late join and reconnect. Network delivery, buffering and local autoplay policies affect when each client displays a frame. |
 | Avatars | Four original humanoid presets plus legacy choices, customizable appearance, owner-side motion/IK and relayed final joints. Untracked leg motion is estimated; finger articulation and arbitrary model uploads are outside this release. |
 | Input and presence | Desktop movement/look, a floating nipplejs analog joystick on mobile, tab-local visitors and room presence. WebXR controller/hand behavior has mock-device coverage; device status is listed below. |
+| Moving objects | Each object is fixed, movable (any visitor drags it, everyone sees it) or linked to a real object (administrators only until a tracker exists). Visitor moves are never saved: Reset, or the last visitor leaving, returns objects to their set place. The room map shows true sizes, modes, displays and people. |
 | Administration | Eleven resource editors, existing bcrypt accounts, CSRF-protected mutations, reference checks and masked provider secrets. |
 | Media and services | MP4, managed RTSP/HLS, separate webpage/YouTube players, WebRTC voice, AR/gesture tools and configured AI/STT integrations. External providers and public-network voice require their own operational checks. |
 

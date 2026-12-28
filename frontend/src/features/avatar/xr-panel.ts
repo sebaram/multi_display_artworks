@@ -163,9 +163,10 @@ export function mountAvatarXRPanel({
   for (const hand of ["left", "right"]) {
     const ray = document.createElement("a-entity");
     ray.setAttribute("laser-controls", `hand: ${hand}`);
+    // Objects a visitor may move are grabbed with the same ray; see mountRoom.
     ray.setAttribute(
       "raycaster",
-      "objects: .avatar-xr-action; far: 5; enabled: false",
+      "objects: .avatar-xr-action, .movable-object .artwork-source, .movable-object .artwork-pick-target; far: 8; interval: 50; enabled: false",
     );
     (scene.querySelector("#avatar-xr-origin") ?? scene).append(ray);
     pointers.push(ray);

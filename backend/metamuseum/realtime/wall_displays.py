@@ -81,6 +81,7 @@ class WallDisplays:
             walls = [dict(design=copy.deepcopy(binding), interaction=interaction.state(wall))] if binding else []
             await rt.sio.emit('wall.snapshot', dict(room_id=binding['room_id'] if binding else loaded['room_id'],
                               server_time_ms=interaction.now(), walls=walls), to=sid)
+            await rt.sio.emit('objects.state', rt.moves.state(loaded['room_id'], wall), to=sid)
             return {'ok': True}
         except HTTPException as error:
             return {'ok': False, 'status': error.status_code, 'detail': error.detail}

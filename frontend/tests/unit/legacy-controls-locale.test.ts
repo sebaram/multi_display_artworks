@@ -43,7 +43,7 @@ it('updates expanded map and mobile guidance in place', () => {
   const context = new Proxy({}, { get: () => vi.fn(), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as any);
   const map = mountMinimap({ document, boundary: { min_x: 0, max_x: 10, min_z: 0, max_z: 10 },
-    getCamera: () => null, requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() });
+    requestAnimationFrame: () => 1, cancelAnimationFrame: vi.fn() });
   cleanup.push(map.destroy);
   map.canvas.click();
   const guidance = mountMobileGuidance({ document, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });

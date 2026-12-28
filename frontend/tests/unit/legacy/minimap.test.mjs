@@ -3,8 +3,7 @@ import test, { beforeEach } from 'node:test';
 import { setLocale } from '../../../src/app/locale-state.js';
 beforeEach(() => setLocale('en'));
 
-import { mountRoomControls } from '../../../src/scene/legacy/application.js';
-import { mountMinimap } from '../../../src/scene/legacy/minimap.js';
+import { mountMinimap, objectAt, planView } from '../../../src/scene/legacy/minimap.js';
 import {
   isMobilePointer,
   mountMobileGuidance,
@@ -27,7 +26,10 @@ class RecordingContext {
   arc(...args) { this.operations.push({ name: 'arc', args }); }
   fill() { this.operations.push({ name: 'fill', color: this.fillStyle }); }
   fillText(...args) { this.operations.push({ name: 'fillText', args, color: this.fillStyle }); }
-  setLineDash(args) { this.operations.push({ name: 'setLineDash', args }); }
+  strokeText() {}
+  measureText(text) { return { width: String(text).length * 6 }; }
+  rotate(...args) { this.operations.push({ name: 'rotate', args }); }
+  closePath() {} save() {} restore() {} translate() {} setTransform() {}
 }
 
 class FakeElement {
@@ -168,46 +170,42 @@ function createFrameScheduler() {
 
 const boundary = { min_x: -10, max_x: 10, min_z: -10, max_z: 10 };
 const presets = [{ id: 'start', name: 'Start', position: '1 1.6 2', is_default: true }];
-const wallList = [{
-  position: '0 1 0',
-  width: 8,
-  rotation: '0 0 0',
-  surface_type: 'wall',
-  elements: [{ name: 'Artwork', type: 'image', world_x: 2, world_z: 3 }],
-}];
+const square = (x, z, half) => [[x - half, z - half], [x + half, z - half], [x + half, z + half], [x - half, z + half]];
+const plan = {
+  surfaces: [{ id: 'tv', name: 'TV', flat: false, outline: [[-4, 0], [4, 0]] }, { id: 'floor', name: 'Floor', flat: true, outline: square(0, 0, 10) }],
+  objects: [
+    { id: 'table', name: 'Table', movement: 'fixed', outline: square(5, 5, 2) },
+    { id: 'cup', name: 'Cup', movement: 'movable', outline: square(5, 5, 0.5) },
+    { id: 'scan', name: 'Room scan', movement: 'fixed', outline: square(0, 0, 9) },
+  ],
+  people: [{ name: 'Guest', color: '#123456', x: -5, z: -5, heading: 1 }],
+  me: { x: 3, z: 4, heading: 0.5 },
+};
 
 function mountFixture() {
   const document = createDocument();
   const frames = createFrameScheduler();
-  const cameraPosition = { x: 3, y: 1.6, z: 4 };
-  const camera = {
-    getAttribute(name) {
-      if (name === 'position') return cameraPosition;
-      if (name === 'rotation') return { y: 45 };
-      return null;
-    },
-  };
+  const selected = [], visited = [];
   const minimap = mountMinimap({
     presets,
     boundary,
-    wallList,
-    getCamera: () => camera,
+    getPlan: () => plan,
+    onSelect: (id) => selected.push(id),
+    onGo: (x, z) => visited.push([x, z]),
     document,
     requestAnimationFrame: frames.request.bind(frames),
     cancelAnimationFrame: frames.cancel.bind(frames),
   });
-  return { document, frames, cameraPosition, ...minimap };
+  return { document, frames, selected, visited, ...minimap };
 }
 
-test('compact minimap opens an accessible large map without changing the camera', () => {
+test('compact minimap opens an accessible large map without moving the visitor', () => {
   const fixture = mountFixture();
-  const before = { ...fixture.cameraPosition };
-
   fixture.canvas.focus();
   fixture.canvas.dispatchEvent({ type: 'click' });
 
   assert.equal(fixture.dialog.open, true);
-  assert.deepEqual(fixture.cameraPosition, before);
+  assert.deepEqual(fixture.visited, []);
   assert.equal(fixture.canvas.attributes.role, 'button');
   assert.match(fixture.canvas.attributes['aria-label'], /open.*map/i);
   assert.equal(fixture.dialog.attributes['aria-labelledby'], 'expanded-map-title');
@@ -215,25 +213,45 @@ test('compact minimap opens an accessible large map without changing the camera'
   assert.match(fixture.dialog.style.cssText, /80vh/);
 });
 
-test('large map renders the room features shown on the compact map and a legend', () => {
+test('map shows modes and people; the large map names displays, people and objects but not a room scan', () => {
   const fixture = mountFixture();
   fixture.canvas.dispatchEvent({ type: 'click' });
-
-  const expectedColors = [
-    'rgba(120,160,255,0.8)',
-    '#4CAF50',
-    '#FFD700',
-    '#00E676',
-  ];
   for (const context of [fixture.canvas.context, fixture.expandedCanvas.context]) {
     const colors = context.operations.map((operation) => operation.color);
-    expectedColors.forEach((color) => assert.ok(colors.includes(color), `missing ${color}`));
-    assert.ok(context.operations.some((operation) => operation.name === 'strokeRect'));
+    ['#7FB2FF', '#8B93A7', '#FFB74D', '#FFD700', '#123456', '#00E676'].forEach((color) => assert.ok(colors.includes(color), `missing ${color}`));
+    assert.ok(context.operations.some(({ name, args }) => name === 'rotate' && args[0] === 0.5));
   }
-  assert.match(visibleText(fixture.document), /Wall/);
-  assert.match(visibleText(fixture.document), /Artwork/);
-  assert.match(visibleText(fixture.document), /Preset/);
-  assert.match(visibleText(fixture.document), /You/);
+  const names = (context) => context.operations.filter(({ name }) => name === 'fillText').map(({ args }) => args[0]);
+  assert.deepEqual(names(fixture.canvas.context), []);
+  assert.deepEqual(new Set(names(fixture.expandedCanvas.context)), new Set(['TV', 'Guest', 'You', 'Table', 'Cup', 'Start']));
+  assert.match(visibleText(fixture.document), /Linked to a real object/);
+});
+
+test('plan keeps one scale in a long room and finds the smallest object under the pointer', () => {
+  const view = planView({ min_x: 0, max_x: 20, min_z: 0, max_z: 5 }, 212, 212);
+  const [a, b] = [view.toScreen(0, 0), view.toScreen(1, 1)];
+  assert.equal(b.x - a.x, b.y - a.y);
+  assert.deepEqual(view.toWorld(a.x, a.y), { x: 0, z: 0 });
+  const square20 = planView(boundary, 400, 400);
+  const at = (x, z) => { const p = square20.toScreen(x, z); return objectAt(plan, square20, p.x, p.y)?.id; };
+  assert.equal(at(5, 5), 'cup');
+  assert.equal(at(6.5, 6.5), 'table');
+  assert.equal(at(-5, 5), undefined);
+});
+
+test('clicking the large map selects an object or goes to the floor point, then closes', () => {
+  const fixture = mountFixture();
+  const width = Number.parseInt(fixture.expandedCanvas.style.width || '480', 10);
+  for (const [x, z] of [[5, 5], [-5, 5]]) {
+    fixture.canvas.dispatchEvent({ type: 'click' });
+    const size = Number.parseInt(fixture.expandedCanvas.style.width, 10) || width;
+    const point = planView(boundary, size, size).toScreen(x, z);
+    const rect = fixture.expandedCanvas.getBoundingClientRect();
+    fixture.expandedCanvas.dispatchEvent({ type: 'click', clientX: rect.left + point.x, clientY: rect.top + point.y });
+    assert.equal(fixture.dialog.open, false);
+  }
+  assert.deepEqual(fixture.selected, ['cup']);
+  assert.deepEqual(fixture.visited.flat().map(Math.round), [-5, 5]);
 });
 
 test('large map closes from its button, backdrop, and Escape and restores focus', () => {
@@ -347,39 +365,6 @@ test('movement guidance reacts to both media queries and cleans up', () => {
   assert.equal(visibleText(document).match(/Hold and drag to move/g)?.length, 1);
 
   guidance.destroy();
-  assert.doesNotMatch(visibleText(document), /Hold and drag to move/);
-  assert.equal(coarse.listenerCount, 0);
-  assert.equal(mobileWidth.listenerCount, 0);
-});
-
-test('room controls keep mobile guidance when the minimap boundary is unavailable', () => {
-  const document = createDocument();
-  document.getElementById = () => null;
-  const coarse = createMediaQuery(true);
-  const mobileWidth = createMediaQuery(true);
-  const queries = {
-    '(pointer: coarse)': coarse,
-    '(max-width: 767px)': mobileWidth,
-  };
-  const controls = mountRoomControls({
-    bootstrapData: {
-      roomControlsEnabled: true,
-      boundary: null,
-      presets: [],
-      wallList: [],
-    },
-    document,
-    window: {
-      matchMedia: (query) => queries[query],
-      requestAnimationFrame() {},
-      cancelAnimationFrame() {},
-    },
-  });
-
-  assert.equal(controls.minimap, null);
-  assert.match(visibleText(document), /Hold and drag to move/);
-
-  controls.destroy();
   assert.doesNotMatch(visibleText(document), /Hold and drag to move/);
   assert.equal(coarse.listenerCount, 0);
   assert.equal(mobileWidth.listenerCount, 0);

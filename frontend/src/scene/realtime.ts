@@ -428,11 +428,31 @@ export async function startRealtime(
   });
   life.add(hands.destroy);
   if (data.roomControlsEnabled && data.boundary) {
-    const map = (mountMinimap as any)({
+    const THREE = (window as any).AFRAME.THREE;
+    const pose = (entity: any) => {
+      if (!entity?.object3D) return;
+      const [x, , z] = entity.object3D.getWorldPosition(new THREE.Vector3()).toArray();
+      const direction = entity.object3D.getWorldDirection(new THREE.Vector3());
+      // An entity looks along its own -Z.
+      return { x, z, heading: Math.atan2(-direction.x, direction.z) };
+    };
+    const map = mountMinimap({
       presets: data.presets,
       boundary: data.boundary,
-      wallList: data.wallList,
-      getCamera: () => scene.querySelector("#camera"),
+      getPlan: () => ({
+        surfaces: scene.galleryPlan?.surfaces() ?? [],
+        objects: scene.galleryPlan?.objects() ?? [],
+        people: realtime.state.users().flatMap((user: any) => {
+          const place = user.userId !== visitor.visitorId && pose(document.getElementById(`camera-${user.userId}`));
+          return place ? [{ ...place, name: user.displayName, color: user.color }] : [];
+        }),
+        me: pose(ownCamera),
+      }),
+      onSelect: (id: string) => scene.galleryPlan?.select(id),
+      onGo: (x: number, z: number) => {
+        ownCamera.setAttribute('position', { x, y: ownCamera.object3D.position.y, z });
+        ownCamera.emit('avatar-teleport', {}, false);
+      },
       document,
       requestAnimationFrame: window.requestAnimationFrame.bind(window),
       cancelAnimationFrame: window.cancelAnimationFrame.bind(window),

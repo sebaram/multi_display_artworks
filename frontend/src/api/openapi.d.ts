@@ -898,6 +898,8 @@ export interface components {
             walls: components["schemas"]["DocumentDTO"][];
             /** Created Time */
             created_time?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
         };
         /** SessionRead */
         SessionRead: {

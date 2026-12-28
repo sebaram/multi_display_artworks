@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from python_multipart import MultipartParser
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import parse_options_header
-from ..models import GLTFmodel
+from ..models import GLTFmodel, Room
 from .wall_designs import collection, locked, utc_now
 from .gallery import object_id
 
@@ -115,6 +115,8 @@ def delete(identifier, settings):
     if collection('presets').find_one({'$or': [{'asset_ids': reference}, {'thumbnail_asset_id': reference}]}) or collection('bindings').find_one({'asset_ids': reference}):
         raise HTTPException(409, 'asset_is_referenced')
     if doc['content_type'] == 'model/gltf-binary' and GLTFmodel.objects(gltf_url__icontains=identifier).first():
+        raise HTTPException(409, 'asset_is_referenced')
+    if doc['content_type'].startswith('image/') and Room.objects(thumbnail_url__icontains=identifier).first():
         raise HTTPException(409, 'asset_is_referenced')
     try:
         path(settings, identifier).unlink(missing_ok=True)

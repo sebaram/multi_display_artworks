@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { RoomSummary } from "../../api/types";
+import { safeMediaUrl } from "../../api/media-url";
 import { useApi, Status, Empty } from "../../app/ui";
 import { useI18n, translate as t } from "../../app/i18n";
 export default function Gallery() {
@@ -61,7 +62,11 @@ export default function Gallery() {
               <span className="cover-number">
                 {String(index + 1).padStart(2, "0")}
               </span>
-              <div className="architectural-shape" />
+              {room.thumbnail_url ? (
+                <img src={safeMediaUrl(room.thumbnail_url)} alt="" loading="lazy" />
+              ) : (
+                <div className="architectural-shape" />
+              )}
               <span className="cover-enter">
                 {t("전시 입장 ↗", "Enter exhibition ↗")}
               </span>

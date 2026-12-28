@@ -29,6 +29,7 @@ const fields: Record<string, string> = {
   depth: "깊이",
   color: "색상",
   image_url: "이미지 URL",
+  thumbnail_url: "썸네일 URL",
   video_url: "영상 URL",
   splat_url: "스플랫 URL",
   gltf_url: "GLTF URL",

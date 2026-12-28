@@ -65,6 +65,7 @@ class RoomSummary(BaseModel):
     description: str
     walls: list[DocumentDTO]
     created_time: str | None = None
+    thumbnail_url: str | None = None
 
 
 class RoomScene(BaseModel):

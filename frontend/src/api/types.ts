@@ -50,6 +50,7 @@ export type WallDTO = DocumentDTO & {
 export type RoomSummary = DocumentDTO & {
   walls: { id: string; name: string }[];
   created_time?: string;
+  thumbnail_url?: string | null;
 };
 export type RoomScene = {
   displayOnly?: boolean;

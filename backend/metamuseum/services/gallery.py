@@ -293,7 +293,7 @@ def walls(room):
 def summary(room):
     return dict(id=str(room.pk), name=room.name, description=room.description,
                 walls=[dict(id=str(w.pk), name=w.name) for w in walls(room)],
-                created_time=scalar(room.created_time))
+                created_time=scalar(room.created_time), thumbnail_url=room.thumbnail_url)
 
 
 def wall_elements(wall):

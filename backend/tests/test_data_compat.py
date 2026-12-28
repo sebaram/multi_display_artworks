@@ -32,7 +32,7 @@ def test_models_keep_collection_reference_and_inheritance_metadata(settings):
         assert cls._get_collection_name() == row["collection"]
         assert bool(cls._meta.get("allow_inheritance")) == row["allow_inheritance"]
         # Added after the migration; never written unless an administrator sets it.
-        assert set(cls._fields) - {"movement"} == set(row["fields"])
+        assert set(cls._fields) - {"movement", "thumbnail_url"} == set(row["fields"])
         for name, expected in row["fields"].items():
             field = cls._fields[name]
             assert type(field).__name__ == expected["type"]

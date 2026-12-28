@@ -396,6 +396,24 @@ export default function Room({
     };
     setAI(true);
   }
+  async function saveThumbnail() {
+    const targetRoom = data?.roomId;
+    setBusy(true);
+    setStatus("");
+    try {
+      const image = await instance.current?.capture();
+      if (!image) throw Error(t("화면을 저장하지 못했습니다.", "Could not capture the view."));
+      const form = new FormData();
+      form.append("file", image, "room-thumbnail.jpg");
+      const asset = await api<{ url: string }>("/api/v1/wall-assets", { method: "POST", body: form });
+      await write(`/api/v1/admin/rooms/${targetRoom}`, "PATCH", { thumbnail_url: asset.url });
+      setStatus(t("전시 목록의 썸네일을 바꿨습니다.", "Thumbnail updated in the exhibition list."));
+    } catch (reason) {
+      setStatus((reason as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function closeAI() {
     if (ownsAI(aiOwner.current))
       aiOwner.current?.scene.update(aiPreview.current);
@@ -507,10 +525,15 @@ export default function Room({
             </button>
           </div>
         )}
-        {status && !draft && <p role="status">{localizeRoomMessage(status)}</p>}
+        {status && !draft && <p role="status" className="notice">{localizeRoomMessage(status)}</p>}
       </div>
       <div id="room-toolbar" className="room-toolbar">
         <LanguageSwitcher />
+        {session.is_admin && mode === "room" && (
+          <button disabled={!ready || busy} onClick={saveThumbnail}>
+            {t("이 화면을 썸네일로", "Use view as thumbnail")}
+          </button>
+        )}
         {mode === "room" && Object.keys(moves).length > 0 && (
           <button onClick={() => instance.current?.emit("objects.reset", { room_id: data?.roomId })}>
             {t("옮긴 물체 원위치", "Reset moved objects")}

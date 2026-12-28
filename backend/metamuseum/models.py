@@ -124,6 +124,7 @@ class Room(Document):
     boundary_max_y = FloatField(default=5.0)
     boundary_min_z = FloatField(default=-10.0)
     boundary_max_z = FloatField(default=10.0)
+    thumbnail_url = StringField()
 
     def __repr__(self):
         return '<Room name:{}>'.format(self.name)

@@ -894,6 +894,20 @@ export function mountRoom({
   return {
     scene,
     select(id: string | null) { pinnedSelection = id; lastResidency = -Infinity; },
+    /** The current view as a JPEG, cropped to the shape of an exhibition card. */
+    capture(): Promise<Blob | null> {
+      const source = (scene as any).canvas as HTMLCanvasElement | undefined;
+      if (!scene.renderer || !source) return Promise.resolve(null);
+      // The drawing buffer is only readable in the same task that rendered it.
+      scene.renderer.render(scene.object3D, (scene as any).camera);
+      const card = document.createElement("canvas");
+      card.width = 960;
+      card.height = 600;
+      const scale = Math.max(card.width / source.width, card.height / source.height);
+      const width = source.width * scale, height = source.height * scale;
+      card.getContext("2d")!.drawImage(source, (card.width - width) / 2, (card.height - height) / 2, width, height);
+      return new Promise((resolve) => card.toBlob(resolve, "image/jpeg", 0.85));
+    },
     getCameraPose() {
       const position =
         camera.object3D?.position || vector(camera.getAttribute("position"));

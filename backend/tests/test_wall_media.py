@@ -234,3 +234,19 @@ def test_uploaded_model_can_replace_a_piece_and_stays_while_used(client, csrf, s
     assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 409
     assert client.patch(url, headers=headers, json={'gltf_url': piece['gltf_url']}).status_code == 200
     assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 204
+
+
+def test_room_thumbnail_is_listed_and_its_file_is_protected(client, csrf, tmp_path, settings):
+    from test_wall_designs import admin_headers
+    settings.wall_media_root = tmp_path
+    headers = admin_headers(client, csrf)
+    item = client.post('/api/v1/wall-assets', headers=headers, files={'file': ('view.jpg', b'\xff\xd8\xffview', 'image/jpeg')}).json()
+    room = client.get('/api/v1/rooms').json()[0]
+    assert room['thumbnail_url'] is None
+    url = '/api/v1/admin/rooms/' + room['id']
+    assert client.patch(url, json={'thumbnail_url': item['url']}).status_code in (401, 403)  # No CSRF token.
+    assert client.patch(url, headers=headers, json={'thumbnail_url': item['url']}).status_code == 200
+    assert client.get('/api/v1/rooms').json()[0]['thumbnail_url'] == item['url']
+    assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 409
+    assert client.patch(url, headers=headers, json={'thumbnail_url': None}).status_code == 200
+    assert client.delete('/api/v1/wall-assets/' + item['id'], headers=headers).status_code == 204

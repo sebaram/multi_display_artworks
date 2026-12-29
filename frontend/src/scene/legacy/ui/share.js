@@ -34,7 +34,7 @@ export function mountShare({
   let overlayLabels = null;
   let copied = false;
   function updateLabels() {
-    button.textContent = t('🔗 공유', '🔗 Share');
+    button.textContent = t('공유', 'Share');
     if (!overlayLabels) return;
     const { title, copyButton, closeButton } = overlayLabels;
     title.textContent = t('📱 이 방 공유', '📱 Share this Room');
@@ -120,8 +120,8 @@ export function mountShare({
 
   const button = document.createElement('button');
   button.id = 'share-room-btn';
+  button.setAttribute?.('data-icon', '🔗');
   updateLabels();
-  button.style.cssText = 'padding:6px 14px;background:rgba(0,0,0,0.75);color:white;border:1px solid rgba(255,255,255,0.2);border-radius:6px;cursor:pointer;font-size:12px;font-family:-apple-system,sans-serif;pointer-events:auto;';
   button.addEventListener('click', show);
   const toolbar = document.getElementById?.('room-toolbar') ?? document.body;
   toolbar.appendChild(button);

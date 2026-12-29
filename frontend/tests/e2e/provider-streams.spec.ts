@@ -71,6 +71,7 @@ test("AI preview moves to rotated destination, cancel restores and durable apply
     await page.evaluate(
       () => ((window as any).__sceneBefore = document.querySelector("a-scene")),
     );
+    await page.locator("summary", { hasText: "관리" }).click();
     await page.getByRole("button", { name: "AI 큐레이션" }).click();
     await page
       .getByLabel("작품 배치나 공간 효과 요청")
@@ -102,6 +103,7 @@ test("AI preview moves to rotated destination, cancel restores and durable apply
         moved.evaluate((el) => el.parentElement?.getAttribute("data-wall-id")),
       )
       .toBe(walls[0].id);
+    await page.locator("summary", { hasText: "관리" }).click();
     await page.getByRole("button", { name: "AI 큐레이션" }).click();
     await page
       .getByLabel("작품 배치나 공간 효과 요청")

@@ -115,25 +115,30 @@ export async function startRealtime(
     autoStart: false,
   });
   life.add(expressions.destroy);
+  const expressionSlot = document.getElementById("room-expression") ?? document.getElementById("room-toolbar");
   const expressionButton = document.createElement("button");
+  const manualExpression = document.createElement("button");
+  for (const [button, icon] of [[manualExpression, "😊"], [expressionButton, "📷"]] as const) {
+    button.className = "tile";
+    button.dataset.icon = icon;
+    expressionSlot?.append(button);
+    life.add(() => button.remove());
+  }
   const updateExpressionLabels = () => {
-    expressionButton.textContent = expressionButton.disabled
+    expressionButton.textContent = t('표정 감지', 'Face detect');
+    expressionButton.title = expressionButton.disabled
       ? t('표정 감지 켜짐', 'Expression detection on') : t('표정 감지 시작', 'Start expression detection');
-    manualExpression.textContent = t('표정 😊', 'Expression 😊');
+    manualExpression.textContent = t('표정 짓기', 'Smile');
   };
+  updateExpressionLabels();
+  life.add(subscribeLocale(updateExpressionLabels));
   expressionButton.onclick = () => {
     expressions.enable();
     expressionButton.disabled = true;
+    expressionButton.setAttribute("aria-pressed", "true");
     updateExpressionLabels();
   };
-  document.getElementById("room-toolbar")?.append(expressionButton);
-  life.add(() => expressionButton.remove());
-  const manualExpression = document.createElement('button');
-  updateExpressionLabels();
-  life.add(subscribeLocale(updateExpressionLabels));
   manualExpression.onclick = () => expressions.showLocalExpression('😊');
-  document.getElementById('room-toolbar')?.append(manualExpression);
-  life.add(() => manualExpression.remove());
   const voice = createVoiceChat({
     document,
     navigator,
@@ -408,7 +413,6 @@ export async function startRealtime(
   const hands = mountHandTracking({
     document,
     scene,
-    navigator,
     socketClient: client,
     shouldPublish: () =>
       !(

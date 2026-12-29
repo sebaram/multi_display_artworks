@@ -6,7 +6,7 @@ Each room, wall and artwork keeps its own URL. Administrators can edit the galle
 
 ## Release status
 
-The FastAPI/React generation **2.0.0** is deployed at [meta.juyounglee.net](https://meta.juyounglee.net) from `c22d551` (2026-12-29, Asia/Seoul); the first 2.0.0 release was `2778ee4`. Backend/frontend packages and OpenAPI use the same version. Verified image/source identities and recovery evidence are recorded in the [release execution record](docs/releases/v2.0-execution.md).
+The FastAPI/React generation **2.0.0** is deployed at [meta.juyounglee.net](https://meta.juyounglee.net) from `79163b3` (2026-12-29, Asia/Seoul); the first 2.0.0 release was `2778ee4`. Backend/frontend packages and OpenAPI use the same version. Verified image/source identities and recovery evidence are recorded in the [release execution record](docs/releases/v2.0-execution.md).
 
 - The [final master validation](https://github.com/sebaram/multi_display_artworks/actions/runs/41214657998) at `2778ee4` passed backend, frontend, all 49 browser cases, clean-image and real-Mongo runtime checks. [Production-copy acceptance](https://github.com/sebaram/multi_display_artworks/actions/runs/41216233985), private acceptance and public HTTPS/WSS smoke passed. The existing TV wall's GLTF and the room's three artworks were checked in a real browser.
 - Legacy baseline: `legacy-flask`, `974bbfd`, plus annotated tag `production-pre-v2-20261031`. All 81 running application code files matched that commit in the [production identity check](docs/releases/legacy-production-verification.json). The actual image/configuration and paired Mongo/media snapshots are preserved privately on the deployment host.
@@ -31,7 +31,7 @@ Use the language selector to switch the service interface between **한국어** 
 | Input and presence | Desktop movement/look, a floating nipplejs analog joystick on mobile, tab-local visitors and room presence. WebXR controller/hand behavior has mock-device coverage; device status is listed below. |
 | Moving objects | Each object is fixed, movable (any visitor drags it, everyone sees it) or linked to a real object (administrators only until a tracker exists). Visitor moves are never saved: Reset, or the last visitor leaving, returns objects to their set place. The room map shows true sizes, modes, displays and people. |
 | Object types | Each object is an **artwork** (the default), **furniture** or **building** part, chosen by an administrator and separate from who can move it. The room list groups them; avatars look at artworks only, AI curation arranges artworks only, and visitors cannot select building parts. |
-| Exhibition thumbnails | An administrator opens a room, finds a good view and presses **Use view as thumbnail**; it is stored with the room and can be replaced any time. Rooms without one show the drawn placeholder. |
+| Exhibition thumbnails | An administrator opens a room, finds a good view and presses **Manage → Use view as thumbnail**; it is stored with the room and can be replaced any time. Rooms without one show the drawn placeholder. |
 | Administration | Eleven resource editors, existing bcrypt accounts, CSRF-protected mutations, reference checks and masked provider secrets. |
 | Media and services | MP4, managed RTSP/HLS, separate webpage/YouTube players, WebRTC voice, AR/gesture tools and configured AI/STT integrations. External providers and public-network voice require their own operational checks. |
 

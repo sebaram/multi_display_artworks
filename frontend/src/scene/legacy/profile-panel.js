@@ -55,9 +55,11 @@ export function mountProfilePanel({
   const fieldLabel = (ko, en, id) => label(createLabel(document, '', id), ko, en);
 
   const container = document.createElement('div');
-  setStyles(container, 'pointer-events:auto;');
+  container.setAttribute('class', 'visitor-control');
 
-  const visitorButton = button('방문자', 'Visitor');
+  const visitorButton = label(document.createElement('button'), '방문자', 'Visitor');
+  visitorButton.setAttribute('type', 'button');
+  visitorButton.setAttribute('data-icon', '👤');
   visitorButton.setAttribute('aria-controls', 'visitor-profile-summary');
   visitorButton.setAttribute('aria-expanded', 'false');
   container.appendChild(visitorButton);
@@ -65,20 +67,6 @@ export function mountProfilePanel({
   const summary = document.createElement('section');
   summary.setAttribute('id', 'visitor-profile-summary');
   label(summary, '방문자 프로필', 'Visitor profile', 'aria-label');
-  setStyles(summary, [
-    'display:flex',
-    'flex-wrap:wrap',
-    'max-width:calc(100vw - 32px)',
-    'align-items:center',
-    'gap:9px',
-    'margin-top:6px',
-    'padding:8px 10px',
-    'border-radius:8px',
-    'background:rgba(20,20,34,0.9)',
-    'color:white',
-    'font-family:-apple-system,BlinkMacSystemFont,sans-serif',
-    'font-size:13px',
-  ].join(';'));
 
   const swatch = document.createElement('span');
   swatch.setAttribute('aria-hidden', 'true');
@@ -93,7 +81,7 @@ export function mountProfilePanel({
   summary.append(swatch, summaryText, editButton, newVisitorButton);
   if (onCustomize) {
     const customize = button('외형 설정', 'Customize');
-    customize.addEventListener('click', onCustomize);
+    customize.addEventListener('click', () => { close(); onCustomize(); });
     summary.append(customize);
   }
 
@@ -116,6 +104,12 @@ export function mountProfilePanel({
   function open() {
     if (!summary.parentNode) container.appendChild(summary);
     visitorButton.setAttribute('aria-expanded', 'true');
+  }
+
+  function close() {
+    summary.remove();
+    visitorButton.setAttribute('aria-expanded', 'false');
+    visitorButton.focus?.();
   }
 
   function showConnectionError(
@@ -282,7 +276,7 @@ export function mountProfilePanel({
     }
   }
 
-  visitorButton.addEventListener('click', open);
+  visitorButton.addEventListener('click', () => summary.parentNode ? close() : open());
   editButton.addEventListener('click', openEditor);
   newVisitorButton.addEventListener('click', () => {
     void replaceVisitor(() => t('새 방문자를 만들 수 없습니다. 준비되면 다시 시도하세요.', 'Unable to create a new visitor. Retry when ready.'));

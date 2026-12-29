@@ -23,6 +23,7 @@ test("capture current camera pose, refresh the selector without remount, reload 
       camera.components["look-controls"].yawObject.rotation.y =
         (37 * Math.PI) / 180;
     });
+    await page.locator("summary", { hasText: "관리" }).click();
     await page
       .getByRole("button", { name: "현재 위치 저장", exact: true })
       .click();

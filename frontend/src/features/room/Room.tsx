@@ -15,6 +15,7 @@ import { loadAvatarCatalog } from "../../avatar/catalog";
 import AIPanel from "./AIPanel";
 import { loadAR, mountAR } from "../../scene/ar";
 import YouTubePanel from "./YouTubePanel";
+import { Menu } from "./Menu";
 import SharedPlayback from "./SharedPlayback";
 import MobileJoystick from "./MobileJoystick";
 const resources: Record<string, string> = {
@@ -378,6 +379,8 @@ export default function Room({
   const elements = data?.walls.flatMap((w) => w.elements) || [],
     original = elements.find((e) => e.id === selected),
     draft = selected ? drafts[selected] || original : undefined;
+  // One place on the right for every panel, so only one is open at a time.
+  const panel = ai ? "ai" : draft ? "details" : list ? "list" : undefined;
   useEffect(() => {
     instance.current?.select?.(selected);
   }, [selected, ready]);
@@ -439,6 +442,7 @@ export default function Room({
       if (
         mode === "wall" ||
         !draft ||
+        panel !== "details" ||
         !session.is_admin ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
@@ -463,7 +467,7 @@ export default function Room({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, draft, selected, session.is_admin]);
+  }, [mode, draft, panel, selected, session.is_admin]);
   const youtubePanel = youtubeSource && (
     <YouTubePanel
       key={`${route}:${youtubeSource.wallId}:${youtubeSource.layerId}:${youtubeSource.videoId}`}
@@ -491,13 +495,13 @@ export default function Room({
     </main>
   );
   return (
-    <main className={`room-view ${draft ? "has-inspector" : ""}`}>
+    <main className={`room-view ${panel ? "has-inspector" : ""}`}>
       <div className="scene-host" ref={host} data-testid="scene-host" />
       <div className="room-top">
         <Link className="room-back" to="/">
-          {t("← 전시 목록", "← Exhibitions")}
+          ← <span>{t("전시 목록", "Exhibitions")}</span>
         </Link>
-        <div>
+        <div className="room-title">
           <strong>{data?.room.name || t("전시 공간", "Exhibition space")}</strong>
           <small>
             {ready
@@ -505,20 +509,28 @@ export default function Room({
               : t("공간을 준비하고 있습니다", "Preparing the space")}
           </small>
         </div>
-        <button aria-expanded={list} onClick={() => setList(!list)}>
-          {t("공간 구성", "In this room")} <span>{elements.length}</span>
-        </button>
+        {/* Visitor, share and headset controls are added here by the scene. */}
+        <div id="room-toolbar" className="room-toolbar" />
         {/* A room has its own Share button with a QR code in the toolbar. */}
         {mode !== "room" && (
           <button
+            data-icon="🔗"
             onClick={async () => {
               await navigator.clipboard?.writeText(location.href);
               setStatus(t("전시 링크를 복사했습니다.", "Exhibition link copied."));
             }}
           >
-            {t("링크 공유 ↗", "Share link ↗")}
+            {t("링크 공유", "Share link")}
           </button>
         )}
+        <LanguageSwitcher />
+        <button data-icon="🗂️" aria-expanded={panel === "list"} onClick={() => {
+          setList(panel !== "list");
+          if (draft) setSelected(null);
+          if (ai) closeAI();
+        }}>
+          {t("공간 구성", "In this room")} <span className="count">{elements.length}</span>
+        </button>
       </div>
       <div className="room-hud">
         <Status loading={loading} error={localizeRoomMessage(error)} />
@@ -530,91 +542,140 @@ export default function Room({
             </button>
           </div>
         )}
-        {status && !draft && <p role="status" className="notice">{localizeRoomMessage(status)}</p>}
-      </div>
-      <div id="room-toolbar" className="room-toolbar">
-        <LanguageSwitcher />
-        {session.is_admin && mode === "room" && (
-          <button disabled={!ready || busy} onClick={saveThumbnail}>
-            {t("이 화면을 썸네일로", "Use view as thumbnail")}
-          </button>
-        )}
-        {mode === "room" && Object.keys(moves).length > 0 && (
-          <button onClick={() => instance.current?.emit("objects.reset", { room_id: data?.roomId })}>
-            {t("옮긴 물체 원위치", "Reset moved objects")}
-          </button>
-        )}
+        {status && panel !== "details" && <p role="status" className="notice">{localizeRoomMessage(status)}</p>}
       </div>
       <MobileJoystick key={route}
-        disabled={!ready || !!draft || list || ai || !!youtube || captureLocation || !!data?.isArMarker || !!data?.isArCompanion}
+        disabled={!ready || !!panel || !!youtube || captureLocation || !!data?.isArMarker || !!data?.isArCompanion}
         onMove={(forward, right) => instance.current?.move(forward, right)} />
       <div className="room-bottom">
-        {session.is_admin &&
-          videoWalls.map((wall) => (
-            <SharedPlayback
-              key={wall.id}
-              wallId={wall.id}
-              title={wall.name || t("월", "Wall")}
-              command={(id, action, position) =>
-                instance.current?.playbackCommand(id, action, position) || false
-              }
-            />
-          ))}
-        {youtubeLayers.map((layer) => (
+        {(!!data?.presets.length || Object.keys(moves).length > 0) && <div className="dock-group" role="group" aria-label={t("이동", "Move")}>
+          <label className="tile" data-icon="🧭">
+            {t("위치 이동", "Go to")}
+            {/* Always back on the empty choice, so the same place can be picked twice. */}
+            <select
+              aria-label={t("지정 위치로 이동", "Go to a saved location")}
+              value=""
+              onChange={(e) => {
+                const p = data?.presets.find((p) => p.id === e.target.value);
+                if (p) instance.current?.teleport(p);
+                e.target.blur(); // lets WASD move the visitor again
+              }}
+            >
+              <option value="">{t("위치 이동", "Go to location")}</option>
+              {data?.presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {mode === "room" && Object.keys(moves).length > 0 && (
+            <button className="tile" data-icon="↩️" title={t("옮긴 물체 원위치", "Reset moved objects")}
+              onClick={() => instance.current?.emit("objects.reset", { room_id: data?.roomId })}>
+              {t("물체 원위치", "Reset objects")}
+            </button>
+          )}
+        </div>}
+        <div className="dock-group" role="group" aria-label={t("소리와 음성", "Sound and voice")}>
           <button
-            key={`${layer.wallId}-${layer.layerId}`}
-            onClick={() =>
-              setYouTube({
-                wallId: layer.wallId,
-                layerId: layer.layerId,
-                route,
-              })
-            }
-          >
-            ▶ {layer.title}
-          </button>
-        ))}
-        <button
-          onClick={() => {
-            setSound(!sound);
-            instance.current?.sound(!sound);
-          }}
-        >
-          {sound ? t("소리 끄기", "Mute") : t("소리 켜기", "Enable sound")}
-        </button>
-        <button
-          onClick={() => {
-            const scene = instance.current?.scene as any;
-            if (scene?.enterVR) void scene.enterVR();
-          }}
-        >
-          {t("VR 입장", "Enter VR")}
-        </button>
-        <select
-          aria-label={t("지정 위치로 이동", "Go to a saved location")}
-          defaultValue=""
-          onChange={(e) => {
-            const p = data?.presets.find((p) => p.id === e.target.value);
-            if (p) instance.current?.teleport(p);
-          }}
-        >
-          <option value="">{t("위치 이동", "Go to location")}</option>
-          {data?.presets.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        {session.is_admin && mode === "room" && (
-          <button
-            disabled={!ready}
+            className="tile"
+            data-icon={sound ? "🔊" : "🔇"}
+            aria-pressed={sound}
             onClick={() => {
-              setCaptureLocation(!captureLocation);
-              setLocationError("");
+              setSound(!sound);
+              instance.current?.sound(!sound);
             }}
           >
-            {t("현재 위치 저장", "Save current location")}
+            {sound ? t("소리 끄기", "Mute") : t("소리 켜기", "Sound on")}
           </button>
+          {/* The voice chat adds its own buttons here. */}
+          <div id="room-voice" className="dock-slot" />
+        </div>
+        {/* Avatar expression buttons are added here with the visitor. */}
+        <div id="room-expression" className="dock-group dock-slot" role="group" aria-label={t("아바타 표정", "Avatar expressions")} />
+        {(youtubeLayers.length > 0 || (session.is_admin && videoWalls.length > 0)) && (
+          <div className="dock-group" role="group" aria-label={t("영상", "Video")}>
+            {session.is_admin &&
+              videoWalls.map((wall) => (
+                <SharedPlayback
+                  key={wall.id}
+                  wallId={wall.id}
+                  title={wall.name || t("월", "Wall")}
+                  command={(id, action, position) =>
+                    instance.current?.playbackCommand(id, action, position) || false
+                  }
+                />
+              ))}
+            {youtubeLayers.map((layer) => (
+              <button
+                className="tile"
+                key={`${layer.wallId}-${layer.layerId}`}
+                title={layer.title}
+                onClick={() =>
+                  setYouTube({
+                    wallId: layer.wallId,
+                    layerId: layer.layerId,
+                    route,
+                  })
+                }
+              >
+                <span className="tile-icon">▶</span> <span>{layer.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="dock-group" role="group" aria-label={t("VR과 AR", "VR and AR")}>
+          <button
+            className="tile"
+            data-icon="🥽"
+            onClick={() => {
+              const scene = instance.current?.scene as any;
+              if (scene?.enterVR) void scene.enterVR();
+            }}
+          >
+            {t("VR 입장", "Enter VR")}
+          </button>
+          {!!data?.roomId && (
+            <Menu icon="📱" label="AR">
+              <Link data-icon="🔳" to={`/room?room_id=${data.roomId}&ar=marker`}>{t("마커 AR", "Marker AR")}</Link>
+              <Link data-icon="📲" to={`/room?room_id=${data.roomId}&ar=companion`}>{t("폰 연동 AR", "Phone-linked AR")}</Link>
+            </Menu>
+          )}
+        </div>
+        {session.is_admin && data?.roomId && (
+          <div className="dock-group" role="group" aria-label={t("관리", "Manage")}>
+            <Menu icon="⚙️" label={t("관리", "Manage")}>
+              {mode === "room" && (
+                <button data-icon="🖼️" disabled={!ready || busy} onClick={saveThumbnail}>
+                  {t("이 화면을 썸네일로", "Use view as thumbnail")}
+                </button>
+              )}
+              {mode === "room" && (
+                <button
+                  data-icon="📍"
+                  disabled={!ready}
+                  onClick={() => {
+                    setCaptureLocation(!captureLocation);
+                    setLocationError("");
+                  }}
+                >
+                  {t("현재 위치 저장", "Save current location")}
+                </button>
+              )}
+              <button data-icon="✨" disabled={!ready} onClick={() => {
+                if (ai) return closeAI();
+                setSelected(null);
+                openAI();
+              }}>
+                {t("AI 큐레이션", "AI curation")}
+              </button>
+              {data.walls[0]?.id && (
+                <Link data-icon="🎨" to={`/wall-editor?wall_id=${data.walls[0].id}`}>
+                  {t("월 디자인", "Wall design")}
+                </Link>
+              )}
+            </Menu>
+          </div>
         )}
         {captureLocation && data && (
           <form
@@ -680,27 +741,9 @@ export default function Room({
             {locationError && <p role="alert">{localizeRoomMessage(locationError)}</p>}
           </form>
         )}
-        {!!data?.roomId && (
-          <Link to={`/room?room_id=${data.roomId}&ar=marker`}>{t("마커 AR", "Marker AR")}</Link>
-        )}
-        {!!data?.roomId && (
-          <Link to={`/room?room_id=${data.roomId}&ar=companion`}>
-            {t("폰 연동 AR", "Phone-linked AR")}
-          </Link>
-        )}
-        {session.is_admin && data?.roomId && (
-          <button disabled={!ready} onClick={() => (ai ? closeAI() : openAI())}>
-            {t("AI 큐레이션", "AI curation")}
-          </button>
-        )}
-        {session.is_admin && data?.walls[0]?.id && (
-          <Link to={`/wall-editor?wall_id=${data?.walls[0]?.id || ""}`}>
-            {t("월 디자인 ↗", "Wall design ↗")}
-          </Link>
-        )}
       </div>
-      {list && (
-        <aside className="artwork-list">
+      {panel === "list" && (
+        <aside className="inspector room-inspector artwork-list">
           <div className="section-heading">
             <h2>{t("공간 구성", "In this room")}</h2>
             <button onClick={() => setList(false)} aria-label={t("공간 구성 닫기", "Close room list")}>
@@ -790,15 +833,20 @@ export default function Room({
         />
       )}
       {youtubePanel}
-      {draft && (
+      {panel === "details" && draft && (
         <aside className="inspector room-inspector">
           <div className="section-heading">
             <div>
+              {list && (
+                <button className="panel-back" onClick={() => setSelected(null)}>
+                  ← {t("공간 구성으로", "Back to the list")}
+                </button>
+              )}
               <div className="eyebrow">{categories.find(([category]) => category === (draft.category || "artwork"))?.[1]} / {typeLabels[draft.wall_element_type] || draft.wall_element_type}</div>
               <h2>{draft.name}</h2>
             </div>
             <button
-              onClick={() => setSelected(null)}
+              onClick={() => { setSelected(null); setList(false); }}
               aria-label={t("정보 닫기", "Close details")}
             >
               ×
@@ -910,7 +958,6 @@ export default function Room({
                 }
               }}
             >
-              <LanguageSwitcher />
               <div className="form-section">{t("편집 · 월 기준 좌표 (m)", "Edit · Wall coordinates (m)")}</div>
               <label>
                 {t("이름", "Name")}

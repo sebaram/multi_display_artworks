@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Regroup the room's controls: visitor, share, language and the room list along the top; icon buttons grouped by movement, sound and voice, expressions, video and VR/AR along the bottom; administrator actions in one Manage menu. The list, object details and AI curation now share one place on the right. On phones the voice buttons no longer overlap the bottom row. Remove the second "Enter VR / Hands" button; Enter VR does the same.
 - Give every object a type (artwork, furniture or building) that the room list, map, avatar gaze and AI curation respect. The lab room setup step marks its own pieces as furniture where no type is set.
 - Copy animated display designs into the room about 20x faster by decoding their colour in the shader; a room with four displays in view goes from about 20 to 60 frames per second on the test PC.
 - Remove the CI test that played a real YouTube video, because YouTube refuses CI machines unpredictably. The controlled-player test stays. Remove the duplicate `gallery-regression` job and the 20-avatar repeat of the 50-avatar test.

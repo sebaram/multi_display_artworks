@@ -57,7 +57,7 @@ it("an older voice instance cannot update or remove a newer instance UI", () => 
   const buttons = document.querySelectorAll("#voice-btn");
   const newer = buttons[1];
   second.handleSocketEvent("voice_admin_toggle", { enabled: true });
-  expect(newer.textContent).toContain("Join Voice");
+  expect(newer.textContent).toContain("Join voice");
   first.destroy();
   expect(newer.isConnected).toBe(true);
   second.destroy();

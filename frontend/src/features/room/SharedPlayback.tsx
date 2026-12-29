@@ -27,7 +27,7 @@ export default function SharedPlayback({
   }
   return (
     <details className="shared-playback">
-      <summary>{t("{title} 공유 재생 제어", "{title} shared playback controls", { title })}</summary>
+      <summary className="tile" data-icon="⏯️" title={title}><span>{t("{title} 공유 재생 제어", "{title} shared playback controls", { title })}</span></summary>
       <div className="form-actions">
         <button aria-label={t("{title} 공유 재생", "{title} shared play", { title })} onClick={() => send("play")}>
           {t("재생", "Play")}

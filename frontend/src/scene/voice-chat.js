@@ -551,13 +551,14 @@ Signaling events (via Socket.IO):
   function addVoiceUI() {
     var container = (uiRoot = document.createElement("div"));
     container.id = "voice-ui";
-    container.style.cssText =
-      "position:fixed;bottom:20px;left:20px;z-index:9999;display:flex;gap:6px;";
-    document.body.appendChild(container);
+    container.className = "dock-slot";
+    (document.getElementById("room-voice") ?? document.body).appendChild(container);
 
     // Main voice button
     var btn = (voiceButton = document.createElement("button"));
     btn.id = "voice-btn";
+    btn.className = "tile";
+    btn.setAttribute?.("data-icon", "🎤");
     btn.onclick = function () {
       if (!VoiceChat.enabled) {
         if (VoiceChat.isAdmin) toggleVoiceAdmin();
@@ -576,20 +577,14 @@ Signaling events (via Socket.IO):
       var adminBtn = (adminButton = document.createElement("button"));
       adminBtn.id = "voice-admin-btn";
       adminBtn.onclick = toggleVoiceAdmin;
-      adminBtn.style.cssText =
-        "padding:6px 10px;background:rgba(50,50,50,0.9);color:white;border:none;" +
-        "border-radius:6px;cursor:pointer;font-size:12px;";
+      adminBtn.className = "tile";
+      adminBtn.setAttribute?.("data-icon", "🎙️");
       container.appendChild(adminBtn);
     }
 
     // Voice notification toast
     var toast = (voiceToast = document.createElement("div"));
     toast.id = "voice-toast";
-    toast.style.cssText =
-      "position:fixed;bottom:70px;left:50%;transform:translateX(-50%);" +
-      "background:rgba(0,0,0,0.85);color:white;padding:8px 16px;border-radius:20px;" +
-      "font-size:13px;opacity:0;transition:opacity 0.3s;pointer-events:none;" +
-      "font-family:-apple-system,sans-serif;z-index:99999;text-align:center;max-width:90vw;";
     document.body.appendChild(toast);
 
     updateVoiceButton();
@@ -601,35 +596,19 @@ Signaling events (via Socket.IO):
     btn.setAttribute?.("aria-busy", String(VoiceChat.joining));
     var adminBtn = adminButton;
     if (adminBtn) {
-      adminBtn.textContent = VoiceChat.enabled ? t('🔊 켜짐', '🔊 ON') : t('🔇 꺼짐', '🔇 OFF');
+      adminBtn.textContent = VoiceChat.enabled ? t('음성 켜짐', 'Voice on') : t('음성 꺼짐', 'Voice off');
       adminBtn.setAttribute?.('aria-label', VoiceChat.enabled ? t('음성 채팅 끄기', 'Disable voice chat') : t('음성 채팅 켜기', 'Enable voice chat'));
-      adminBtn.style.background = VoiceChat.enabled
-        ? "rgba(76,175,80,0.9)"
-        : "rgba(80,80,80,0.9)";
+      adminBtn.setAttribute?.('aria-pressed', String(VoiceChat.enabled));
+      // While voice is off for the room, the switch above is all an administrator needs.
+      btn.hidden = !VoiceChat.enabled;
     }
-    if (VoiceChat.joining) {
-      btn.textContent = t('마이크 연결 중…', 'Connecting microphone…');
-      return;
-    }
-
-    if (!VoiceChat.enabled) {
-      btn.textContent = t('🔇 음성 꺼짐', '🔇 Voice Off');
-      btn.style.cssText =
-        "padding:8px 16px;background:rgba(80,80,80,0.9);color:white;border:none;" +
-        "border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;";
-    } else if (VoiceChat.muted || !VoiceChat.active) {
-      btn.textContent = VoiceChat.active ? t('🎤 음소거', '🎤 Muted') : t('🎤 음성 참여', '🎤 Join Voice');
-      btn.style.cssText =
-        "padding:8px 16px;background:rgba(76,175,80,0.9);color:white;border:none;" +
-        "border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;";
-    } else {
-      btn.textContent = t('🎤 말하는 중', '🎤 Speaking');
-      btn.style.cssText =
-        "padding:8px 16px;background:#4CAF50;color:white;border:none;" +
-        "border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;" +
-        "box-shadow:0 0 0 3px rgba(76,175,80,0.4);";
-    }
-
+    btn.disabled = !VoiceChat.enabled && !VoiceChat.isAdmin;
+    // Green ring in styles.css while others can hear this visitor.
+    btn.setAttribute?.('data-live', String(VoiceChat.enabled && VoiceChat.active && !VoiceChat.muted));
+    if (VoiceChat.joining) btn.textContent = t('마이크 연결 중…', 'Connecting microphone…');
+    else if (!VoiceChat.enabled) btn.textContent = t('음성 꺼짐', 'Voice off');
+    else if (!VoiceChat.active) btn.textContent = t('음성 참여', 'Join voice');
+    else btn.textContent = VoiceChat.muted ? t('음소거', 'Muted') : t('말하는 중', 'Speaking');
   }
 
   function showVoiceNotification(ko, en, duration) {

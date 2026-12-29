@@ -200,6 +200,7 @@ it("saves one returned document without remounting or losing another preview", a
   fireEvent.change(screen.getByLabelText("가로 X"), {
     target: { value: "1.2" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "← 공간 구성으로" }));
   fireEvent.click(screen.getByRole("button", { name: /b 이미지/ }));
   fireEvent.change(screen.getByLabelText("가로 X"), {
     target: { value: "2.3" },
@@ -212,6 +213,7 @@ it("saves one returned document without remounting or losing another preview", a
   expect(mocks.update).toHaveBeenLastCalledWith([
     expect.objectContaining({ id: "b", position_x: 2.25 }),
   ]);
+  fireEvent.click(screen.getByRole("button", { name: "← 공간 구성으로" }));
   fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
   expect(screen.getByLabelText("가로 X")).toHaveValue(1.2);
 });

@@ -576,140 +576,293 @@ small {
   height: 100%;
   width: 100%;
 }
+/* Room controls: the icon comes from data-icon and has no spoken text, so a button is announced by its name alone. */
+.room-view [data-icon]::before {
+  content: attr(data-icon);
+  content: attr(data-icon) / "";
+  font-size: 16px;
+  line-height: 1;
+  /* Keeps dark icons visible on the dark tiles. */
+  filter: drop-shadow(0 0 1px #fffa);
+}
 .room-top {
   position: absolute;
-  top: 18px;
-  left: 22px;
-  right: 22px;
+  top: 14px;
+  left: 18px;
+  right: 18px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
   pointer-events: none;
+  z-index: 12;
 }
 .room-top > * {
   pointer-events: auto;
 }
-.room-top > div {
+.room-title {
   flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  text-shadow: 0 1px 4px #000a;
 }
-.room-top small {
+.room-title strong,
+.room-title small {
   display: block;
-  font-size: 10px;
-  color: #b8c6c8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.room-top strong {
+.room-title strong {
   font-size: 15px;
 }
-.room-top button,
-.room-back {
-  border: 1px solid #ffffff20;
-  background: #202e35e8;
-  backdrop-filter: blur(10px);
-  color: #eff6f5;
-  padding: 10px 14px;
-  border-radius: 7px;
-  font-size: 12px;
-}
-.room-top button span {
-  margin-left: 10px;
-  color: #9ed7cb;
-}
-.room-toolbar {
-  position: absolute;
-  top: 88px;
-  left: 22px;
-  right: 380px;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  z-index: 5;
-  pointer-events: none;
-}
-.room-toolbar > * {
-  pointer-events: auto;
-}
-.room-toolbar button {
-  color: #263c40;
+.room-title small {
   font-size: 11px;
+  color: #d3dedf;
+}
+.room-top button,
+.room-top select,
+.room-back {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid #ffffff20;
+  border-radius: 12px;
+  background: #1b2a33e8;
+  color: #eff6f5;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.room-top button:hover,
+.room-top button[aria-expanded="true"],
+.room-back:hover,
+.dock-group .tile:hover,
+.room-menu[open] > .tile,
+.shared-playback[open] > .tile {
+  background: #35505b;
+}
+.room-top .count {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #9ed7cb;
+  color: #17333a;
+  font-size: 11px;
+  font-weight: 700;
 }
 .room-toolbar {
-  align-items: flex-start;
+  display: flex;
+  gap: 8px;
 }
-.room-toolbar > div {
-  max-width: 100%;
+.room-toolbar > span:not([hidden]) {
+  display: flex;
+  gap: 8px;
+}
+.visitor-control {
+  position: relative;
 }
 #visitor-profile-summary {
-  max-width: min(600px, 90vw);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  width: 270px;
+  max-width: calc(100vw - 20px);
+  padding: 14px;
+  border-radius: 14px;
+  background: #1b2a33;
+  color: #eff6f5;
+  font-size: 13px;
+  box-shadow: 0 8px 32px #0008;
 }
-#voice-ui {
-  bottom: 80px !important;
-  left: 22px !important;
+#visitor-profile-summary button {
+  background: #35505b;
+}
+#visitor-profile-summary > [aria-live] {
+  flex: 1 1 200px;
 }
 #minimap-canvas {
   top: auto !important;
   bottom: 100px !important;
-  right: 22px !important;
+  right: 18px !important;
 }
-body:has(.room-inspector) #minimap-canvas {
-  right: 360px !important;
-}
-.room-hud .notice {
-  max-height: 90px;
-  overflow: auto;
+#voice-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #000d;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+  z-index: 99999;
 }
 .room-bottom {
   position: absolute;
-  bottom: 22px;
-  left: 22px;
-  right: 350px;
+  bottom: 16px;
+  left: 18px;
+  right: 18px;
   display: flex;
-  gap: 8px;
-  align-items: center;
   flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
 }
 .room-bottom > * {
-  background: #21313de8;
+  pointer-events: auto;
+}
+.wall-display .room-bottom > button {
   border-color: #ffffff20;
+  background: #1b2a33e8;
   color: #e4efee;
-  border-radius: 6px;
-  padding: 8px 12px;
+  font-size: 12px;
+}
+.dock-group {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  background: #1b2a33e8;
+  color: #e4efee;
+}
+.dock-slot {
+  display: flex;
+  gap: 2px;
+}
+.dock-slot:empty,
+.dock-group [hidden] {
+  display: none !important;
+}
+.dock-group .tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 62px;
+  max-width: 116px;
+  height: 54px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
   font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  list-style: none;
+  text-align: center;
+  cursor: pointer;
 }
-.room-bottom select {
-  width: auto;
-  max-width: 150px;
+.dock-group .tile::before,
+.tile-icon {
+  font-size: 20px;
+  line-height: 1;
 }
+.dock-group .tile::-webkit-details-marker {
+  display: none;
+}
+.dock-group .tile > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock-group .tile:focus-visible,
+.dock-group .tile:has(select:focus-visible) {
+  outline: 3px solid #9ed7cb;
+  outline-offset: -3px;
+}
+.dock-group .tile[data-live="true"] {
+  background: #2f7d4f;
+}
+/* The whole tile opens the browser's own list. */
+.dock-group .tile select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.dock-group .tile option {
+  color: #202c30;
+}
+.room-menu,
 .shared-playback {
   position: relative;
 }
-.shared-playback summary {
-  cursor: pointer;
-}
-.shared-playback[open] > .form-actions {
+.room-menu-items,
+.shared-playback[open] > .form-actions,
+.location-capture {
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: min(380px, calc(100vw - 40px));
-  padding: 16px;
-  background: #21313d;
+  bottom: calc(100% + 14px);
+  right: 0;
+  margin: 0;
+  border: 1px solid #ffffff30;
+  border-radius: 14px;
+  background: #1b2a33;
   color: #e4efee;
-  border: 1px solid #ffffff40;
-  border-radius: 8px;
   box-shadow: 0 8px 32px #0008;
   z-index: 10001;
 }
+.room-menu-items {
+  display: grid;
+  min-width: 210px;
+  padding: 6px;
+}
+.room-menu-items > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.room-menu-items > :hover {
+  background: #35505b;
+}
+.shared-playback[open] > .form-actions {
+  width: min(380px, calc(100vw - 40px));
+  padding: 16px;
+}
 .location-capture {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
   width: min(320px, calc(100vw - 40px));
   padding: 16px;
-  background: #21313d;
-  color: #e4efee;
-  border: 1px solid #ffffff40;
-  border-radius: 8px;
-  z-index: 10001;
+}
+.room-bottom .form-actions {
+  flex-wrap: wrap;
+  align-items: end;
+}
+.room-bottom .form-actions button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.room-bottom .form-actions button:not(.primary) {
+  color: #202c30;
+}
+.shared-playback label {
+  flex: 1 1 90px;
 }
 .reference-field {
   display: flex;
@@ -725,12 +878,14 @@ body:has(.room-inspector) #minimap-canvas {
 }
 .room-hud {
   position: absolute;
-  top: 138px;
-  left: 22px;
-  max-width: calc(100vw - 380px);
+  top: 68px;
+  left: 18px;
+  max-width: min(420px, calc(100vw - 36px));
   pointer-events: none;
 }
 .room-hud .notice {
+  max-height: 90px;
+  overflow: auto;
   pointer-events: auto;
   color: #233d43;
   background: #e4eeebed;
@@ -742,15 +897,39 @@ body:has(.room-inspector) #minimap-canvas {
   background: none;
   float: right;
 }
-.room-inspector {
+/* Every room panel opens in this one place, under the button that opens the list. */
+.room-view .inspector {
   position: absolute;
-  right: 0;
-  top: 80px;
-  bottom: 0;
+  top: 66px;
+  right: 18px;
+  bottom: 16px;
+  width: 340px;
+  padding: 20px;
+  border: 0;
+  border-radius: 16px;
   background: #f8faf6;
   color: #263c40;
-  box-shadow: -20px 0 70px #0002;
-  border-radius: 12px 0 0 0;
+  box-shadow: 0 12px 50px #0006;
+  z-index: 11;
+  font-size: 13px;
+  scrollbar-width: thin;
+  scrollbar-color: #aebdb9 transparent;
+}
+.has-inspector .room-bottom {
+  right: 376px;
+}
+.has-inspector .room-hud {
+  max-width: min(420px, calc(100vw - 400px));
+}
+body:has(.has-inspector) #minimap-canvas {
+  right: 376px !important;
+}
+.inspector .section-heading .panel-back {
+  display: block;
+  margin-bottom: 10px;
+  padding: 0;
+  color: #246d70;
+  font-size: 12px;
 }
 .room-inspector p,
 .room-inspector > a {
@@ -775,56 +954,35 @@ body:has(.room-inspector) #minimap-canvas {
   margin-top: 24px;
   padding-top: 16px;
 }
-.artwork-list {
-  position: absolute;
-  top: 145px;
-  left: 22px;
-  width: 270px;
-  max-height: 60vh;
-  overflow: auto;
-  background: #20303bef;
-  backdrop-filter: blur(12px);
-  padding: 20px;
-  border-radius: 10px;
+.ai-inspector :is(p, button:not([aria-label])) {
+  font-size: 13px;
 }
-.artwork-list h2 {
-  font-size: 16px;
-}
-.artwork-list h3 {
-  margin: 14px 8px 2px;
-  font-size: 11px;
-  color: #98adad;
-}
-.artwork-list .section-heading {
+.ai-inspector .form-actions {
   margin-bottom: 10px;
 }
-.artwork-list button {
-  background: transparent;
-  border: 0;
-  color: #e1edeb;
+.artwork-list h3 {
+  margin: 18px 8px 4px;
+  font-size: 11px;
+  color: #5d7175;
+}
+.artwork-list section button {
   display: flex;
   gap: 12px;
   width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
   text-align: left;
-  padding: 12px 8px;
-  font-size: 12px;
+  font-size: 13px;
 }
-.artwork-list button.selected {
-  background: #ffffff18;
+.artwork-list section button:hover,
+.artwork-list section button.selected {
+  background: #e3ece7;
 }
 .artwork-list small {
   display: block;
-  font-size: 9px;
-  color: #98adad;
-}
-.artwork-list a {
-  display: block;
-  padding: 10px 5px;
   font-size: 11px;
-  border-top: 1px solid #ffffff10;
-}
-.artwork-list .section-heading button {
-  width: auto;
+  color: #5d7175;
 }
 .webpage-view {
   margin: 24px 0;
@@ -895,13 +1053,6 @@ body:has(.room-inspector) #minimap-canvas {
 .skip-link:focus {
   top: 10px;
 }
-.room-view #minimap-container {
-  bottom: 95px !important;
-  right: 22px !important;
-}
-.has-inspector #minimap-container {
-  right: 360px !important;
-}
 @media (max-width: 1100px) {
   .room-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -918,16 +1069,7 @@ body:has(.room-inspector) #minimap-canvas {
   .inspector {
     width: 310px;
   }
-  .room-bottom {
-    right: 330px;
-  }
-  .room-toolbar {
-    right: 330px;
-  }
-  .room-top {
-    gap: 10px;
-  }
-  .room-top > div small {
+  .room-title small {
     display: none;
   }
 }
@@ -1025,76 +1167,99 @@ body:has(.room-inspector) #minimap-canvas {
     padding: 25px;
     box-shadow: 0 -10px 60px #112d3930;
   }
+  /* Phones: icons only along the top; panels slide over the lower half. */
   .room-top {
-    left: 10px;
-    right: 10px;
-    top: 10px;
-    gap: 7px;
-    flex-wrap: wrap;
-  }
-  .room-top .room-back {
-    padding: 8px;
-    font-size: 10px;
-  }
-  .room-top strong {
-    font-size: 12px;
-  }
-  .room-top button {
-    font-size: 10px;
-    padding: 8px;
-  }
-  .room-top > div {
-    min-width: 100px;
-  }
-  .room-toolbar {
-    left: 10px;
-    right: 10px;
-    top: 70px;
-  }
-  .room-bottom {
-    left: 10px;
-    right: 10px;
-    bottom: 12px;
+    left: 8px;
+    right: 8px;
+    top: 8px;
     gap: 5px;
   }
-  .room-bottom > * {
-    padding: 6px 9px;
+  .room-title {
+    padding: 0 3px;
+  }
+  .room-title strong {
+    font-size: 13px;
+  }
+  .room-top > button,
+  .room-back,
+  #share-room-btn,
+  .visitor-control > button {
+    gap: 4px;
+    padding: 0 10px;
+  }
+  .room-back span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .room-top > button,
+  #share-room-btn,
+  .visitor-control > button {
+    font-size: 0;
+  }
+  .room-top select {
+    padding: 0 6px;
+  }
+  .visitor-control {
+    position: static;
+  }
+  .room-bottom,
+  .has-inspector .room-bottom {
+    left: 6px;
+    right: 6px;
+    bottom: 8px;
+    gap: 5px;
+  }
+  .dock-group {
+    padding: 2px;
+    border-radius: 13px;
+  }
+  .dock-group .tile {
+    min-width: 50px;
+    height: 48px;
+    padding: 0 3px;
+    gap: 3px;
     font-size: 10px;
   }
-  .room-inspector {
+  /* Pop-ups sit above the whole dock instead of beside their button. */
+  .room-menu,
+  .shared-playback {
+    position: static;
+  }
+  .room-menu-items,
+  .shared-playback[open] > .form-actions {
+    bottom: calc(100% + 8px);
+    right: 0;
+  }
+  .room-hud,
+  .has-inspector .room-hud {
+    top: 56px;
+    left: 8px;
+    max-width: calc(100vw - 16px);
+  }
+  .room-view .inspector {
+    top: auto;
     left: 0;
     right: 0;
-    top: auto;
     bottom: 0;
-    height: 55vh;
     width: 100%;
+    height: 55vh;
     border-radius: 16px 16px 0 0;
-    z-index: 10;
   }
   .room-inspector > .section-heading {
     position: sticky;
-    top: -25px;
+    top: -20px;
     padding: 10px 0;
     background: #f8faf6;
     z-index: 1;
   }
-  .room-hud {
-    top: 210px;
-    left: 10px;
-    max-width: calc(100vw - 20px);
+  #voice-toast {
+    top: 110px;
   }
-  .artwork-list {
-    left: 10px;
-    top: 120px;
-    max-height: 40vh;
+  #minimap-canvas {
+    bottom: 128px !important;
   }
-  .room-view #minimap-container {
-    right: 12px !important;
-    bottom: 105px !important;
-  }
-  /* Scene widgets are mounted on body, outside the inspector's room view. */
-  body:has(.room-inspector)
-    :is(#voice-ui, #voice-toast, #minimap-canvas, #minimap-container) {
+  /* The map and voice messages are mounted on body, outside the room view. */
+  body:has(.has-inspector) :is(#voice-toast, #minimap-canvas) {
     display: none !important;
   }
   .tool-grid {
@@ -1123,7 +1288,7 @@ body:has(.room-inspector) #minimap-canvas {
 .mobile-joystick {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
-  bottom: calc(100px + env(safe-area-inset-bottom));
+  bottom: calc(124px + env(safe-area-inset-bottom));
   width: min(200px, 44vw);
   height: 176px;
   z-index: 5;
@@ -1176,14 +1341,6 @@ body:has(.room-inspector) #minimap-canvas {
     transition: none;
   }
 }
-.ai-inspector {
-  position: absolute;
-  right: 0;
-  top: 80px;
-  bottom: 0;
-  color: #233d42;
-  z-index: 11;
-}
 .gesture-layout {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1229,12 +1386,6 @@ body:has(.room-inspector) #minimap-canvas {
 @media (max-width: 760px) {
   .gesture-layout {
     grid-template-columns: 1fr;
-  }
-  .ai-inspector {
-    width: 100%;
-    top: auto;
-    height: 60vh;
-    bottom: 0;
   }
 }
 .youtube-panel {

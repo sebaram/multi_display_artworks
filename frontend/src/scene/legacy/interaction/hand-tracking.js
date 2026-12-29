@@ -1,5 +1,4 @@
 import { MIN_SEND_INTERVAL_MS } from "../core/sync-constants.js";
-import { translate as t, subscribeLocale } from '../../../app/locale-state.js';
 
 function jointPose(frame, referenceSpace, hand, name) {
   const jointSpace = hand.get(name);
@@ -44,7 +43,6 @@ export function collectHandPoses(frame, referenceSpace, sources) {
 export function mountHandTracking({
   document,
   scene,
-  navigator,
   socketClient,
   roomId,
   setInterval,
@@ -59,8 +57,7 @@ export function mountHandTracking({
 }) {
   let destroyed = false,
     session = null,
-    referenceSpace = null,
-    button = null;
+    referenceSpace = null;
   let lastHandSend = -Infinity,
     handsPresent = false;
   const raised = { left: false, right: false };
@@ -99,7 +96,6 @@ export function mountHandTracking({
     raised.left = false;
     raised.right = false;
     publish();
-    if (button) button.style.background = "#666";
   }
   function tick(time) {
     if (destroyed) return;
@@ -141,43 +137,16 @@ export function mountHandTracking({
       publish();
     }
   }
-  async function addButton() {
-    if (!navigator.xr) return;
-    try {
-      if (!(await navigator.xr.isSessionSupported("immersive-vr")) || destroyed)
-        return;
-    } catch {
-      return;
-    }
-    button = document.createElement("button");
-    button.id = "hand-tracking-btn";
-    button.textContent = t('🤚 VR / 손 추적 시작', '🤚 Enter VR / Hands');
-    button.style.cssText =
-      "position:fixed;bottom:20px;right:20px;padding:10px 20px;background:#666;color:white;border:none;border-radius:8px;z-index:9999;";
-    button.addEventListener("click", () => {
-      if (!session)
-        Promise.resolve(scene?.enterVR?.()).catch((error) =>
-          console.error("VR entry failed:", error),
-        );
-    });
-    document.body.appendChild(button);
-  }
   const timer = setInterval(() => {
     if (!scene?.renderer?.xr?.getSession?.()) publish();
   }, MIN_SEND_INTERVAL_MS);
-  void addButton();
-  const unsubscribeLocale = subscribeLocale(() => {
-    if (button) button.textContent = t('🤚 VR / 손 추적 시작', '🤚 Enter VR / Hands');
-  });
   return {
     tick,
     destroy() {
-      unsubscribeLocale();
       destroyed = true;
       session?.removeEventListener?.("end", ended);
       session = null;
       clearInterval(timer);
-      button?.remove();
     },
   };
 }

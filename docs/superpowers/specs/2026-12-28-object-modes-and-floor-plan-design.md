@@ -46,4 +46,4 @@ Turning objects by hand, moving between walls, moving displays, two people holdi
 
 ## Release note
 
-An older release cannot read an object once `movement` has been saved on it, or a room once `thumbnail_url` has. Before rolling back past these changes, unset those fields.
+An older release cannot read an object once `movement` or `category` has been saved on it, or a room once `thumbnail_url` has. Before rolling back past these changes, unset those fields.

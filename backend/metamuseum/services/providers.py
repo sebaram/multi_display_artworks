@@ -257,6 +257,10 @@ def context(room_id):
     return room, walls, elements
 
 
+def is_artwork(element):
+    return element.category in {None, 'artwork'}
+
+
 def validate_layout(proposal, room_id, *, upstream=False):
     try:
         parsed = Layout.model_validate(proposal)
@@ -264,7 +268,7 @@ def validate_layout(proposal, room_id, *, upstream=False):
         raise HTTPException(502 if upstream else 422, 'invalid_layout_proposal') from None
     _, walls, elements = context(room_id)
     wall_map = {w.name: w for w in walls}
-    element_map = {str(e.pk): e for e in elements}
+    element_map = {str(e.pk): e for e in elements if is_artwork(e)}
     seen = set()
     for arr in parsed.arrangements:
         wall, element = wall_map.get(arr.wall_name), element_map.get(arr.element_id)
@@ -278,8 +282,12 @@ def validate_layout(proposal, room_id, *, upstream=False):
     return parsed, wall_map, element_map
 
 
-def prompt_context(room_id, instruction):
+def prompt_context(room_id, instruction, *, artworks_only=False):
     room, walls, elements = context(room_id)
+    if artworks_only:
+        elements = [e for e in elements if is_artwork(e)]
+        if not elements:
+            raise HTTPException(422, 'no_artworks_to_arrange')
     owning_wall = {str(ref.pk if hasattr(ref, 'pk') else ref.id): wall.name
                    for wall in walls for field in gallery.ELEMENTS.values() for ref in wall._data.get(field, [])}
     return json.dumps({'room': room.name, 'instruction': instruction,
@@ -293,7 +301,7 @@ EFFECT_PROMPT = '''Return only JSON: {"effects":[{"effect_type":"ambient","targe
 
 
 def propose_layout(room_id, instruction, timeout):
-    result = call_llm(m.LLMConfig.get_active(), LAYOUT_PROMPT, prompt_context(room_id, instruction), timeout=timeout)
+    result = call_llm(m.LLMConfig.get_active(), LAYOUT_PROMPT, prompt_context(room_id, instruction, artworks_only=True), timeout=timeout)
     parsed, _, _ = validate_layout(result, room_id, upstream=True)
     return parsed.model_dump()
 

@@ -35,7 +35,7 @@ test("normal artwork form saves root-relative and path-relative media unchanged"
     await expect(page.locator("#voice-admin-btn")).toBeVisible({
       timeout: 20000,
     });
-    await page.getByRole("button", { name: /작품 목록/ }).click();
+    await page.getByRole("button", { name: /공간 구성/ }).click();
     await page
       .getByRole("button", {
         name: new RegExp(`Relative image ${unique} 이미지`),
@@ -61,7 +61,7 @@ test("normal artwork form saves root-relative and path-relative media unchanged"
           response.request().method() === "PATCH" &&
           response.url().endsWith(`/images/${image.id}`),
       );
-      await page.getByRole("button", { name: "작품 변경 저장" }).click();
+      await page.getByRole("button", { name: "변경 저장" }).click();
       expect((await saved).status()).toBe(200);
       const actual = await (
         await page.request.get(`/api/v1/elements/image/${image.id}`)

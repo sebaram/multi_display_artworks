@@ -110,7 +110,7 @@ async function navigate(id: "A" | "B") {
   await waitFor(() => expect(mocks.instances.at(-1)?.scene).toBeTruthy());
 }
 function editCurrent(id: string) {
-  fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+  fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
   fireEvent.click(
     screen.getByRole("button", { name: new RegExp(`Artwork ${id} 이미지`) }),
   );

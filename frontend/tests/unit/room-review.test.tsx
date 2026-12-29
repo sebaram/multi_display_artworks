@@ -109,19 +109,31 @@ afterEach(() => {
 it("keeps an unsaved artwork and its mounted scene when switching language", async () => {
   mount();
   await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+  fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
   fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
-  fireEvent.change(screen.getByLabelText("작품 이름"), { target: { value: "내 draft" } });
+  fireEvent.change(screen.getByLabelText("이름"), { target: { value: "내 draft" } });
   fireEvent.change(screen.getByLabelText("가로 X"), { target: { value: "1.2" } });
   act(() => setLocale("en"));
-  expect(screen.getByRole("button", { name: "Save artwork changes" })).toBeInTheDocument();
-  expect(screen.getByLabelText("Artwork name")).toHaveValue("내 draft");
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Name")).toHaveValue("내 draft");
   expect(screen.getByLabelText("Horizontal X")).toHaveValue(1.2);
   expect(mocks.mount).toHaveBeenCalledTimes(1);
   expect(mocks.dispose).not.toHaveBeenCalled();
   act(() => setLocale("ko"));
-  expect(screen.getByLabelText("작품 이름")).toHaveValue("내 draft");
+  expect(screen.getByLabelText("이름")).toHaveValue("내 draft");
   expect(screen.getByLabelText("가로 X")).toHaveValue(1.2);
+});
+it("groups the list by type and lets an administrator change or revert it", async () => {
+  mount();
+  await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
+  expect(screen.getByRole("region", { name: "작품" })).toContainElement(screen.getByRole("button", { name: /a 이미지/ }));
+  expect(screen.queryByRole("region", { name: "가구" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
+  fireEvent.change(screen.getByLabelText("종류"), { target: { value: "furniture" } });
+  expect(mocks.update).toHaveBeenLastCalledWith([expect.objectContaining({ category: "furniture" })]);
+  fireEvent.click(screen.getByRole("button", { name: "되돌리기" }));
+  expect(screen.getByLabelText("종류")).toHaveValue("artwork");
 });
 it("offers canonical controls for uploaded-video-only walls", async () => {
   mount();
@@ -183,7 +195,7 @@ it("does not install an old location response after route navigation", async () 
 it("saves one returned document without remounting or losing another preview", async () => {
   mount();
   await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+  fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
   fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
   fireEvent.change(screen.getByLabelText("가로 X"), {
     target: { value: "1.2" },
@@ -193,7 +205,7 @@ it("saves one returned document without remounting or losing another preview", a
     target: { value: "2.3" },
   });
   mocks.write.mockResolvedValue({ ...element("b"), position_x: 2.25 });
-  fireEvent.click(screen.getByRole("button", { name: "작품 변경 저장" }));
+  fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
   await screen.findByText("저장했습니다.");
   expect(mocks.mount).toHaveBeenCalledTimes(1);
   expect(mocks.dispose).not.toHaveBeenCalled();
@@ -208,9 +220,9 @@ it.each(["stale-wall", null])(
   async (rawWall) => {
     mount();
     await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+    fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
     fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
-    fireEvent.change(screen.getByLabelText("작품 이름"), {
+    fireEvent.change(screen.getByLabelText("이름"), {
       target: { value: "Edited artwork" },
     });
     fireEvent.change(screen.getByLabelText("가로 X"), {
@@ -225,7 +237,7 @@ it.each(["stale-wall", null])(
       name: "Saved artwork",
       position_x: 1.25,
     });
-    fireEvent.click(screen.getByRole("button", { name: "작품 변경 저장" }));
+    fireEvent.click(screen.getByRole("button", { name: "변경 저장" }));
     await screen.findByText("저장했습니다.");
     expect(mocks.write.mock.calls[0][2]).not.toHaveProperty("wall");
     expect(mocks.update).toHaveBeenLastCalledWith([
@@ -269,12 +281,12 @@ it.each([
   async (source) => {
     mount([{ ...element("a"), image_url: source }]);
     await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+    fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
     fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
     fireEvent.change(screen.getByLabelText("가로 X"), {
       target: { value: "1.2" },
     });
-    const save = screen.getByRole("button", { name: "작품 변경 저장" });
+    const save = screen.getByRole("button", { name: "변경 저장" });
     expect(save.closest("form")!.checkValidity()).toBe(true);
     mocks.write.mockResolvedValue({
       ...element("a"),
@@ -296,12 +308,12 @@ it.each(["javascript:alert(1)", "data:text/html,unsafe"])(
   async (source) => {
     mount();
     await waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: /작품 목록/ }));
+    fireEvent.click(screen.getByRole("button", { name: /공간 구성/ }));
     fireEvent.click(screen.getByRole("button", { name: /a 이미지/ }));
     fireEvent.change(screen.getByLabelText("미디어 URL"), {
       target: { value: source },
     });
-    const save = screen.getByRole("button", { name: "작품 변경 저장" });
+    const save = screen.getByRole("button", { name: "변경 저장" });
     expect(save.closest("form")!.checkValidity()).toBe(false);
     fireEvent.click(save);
     expect(mocks.write).not.toHaveBeenCalled();

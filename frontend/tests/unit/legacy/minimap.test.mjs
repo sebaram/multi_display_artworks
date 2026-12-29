@@ -174,7 +174,9 @@ const square = (x, z, half) => [[x - half, z - half], [x + half, z - half], [x +
 const plan = {
   surfaces: [{ id: 'tv', name: 'TV', flat: false, outline: [[-4, 0], [4, 0]] }, { id: 'floor', name: 'Floor', flat: true, outline: square(0, 0, 10) }],
   objects: [
-    { id: 'table', name: 'Table', movement: 'fixed', outline: square(5, 5, 2) },
+    { id: 'table', name: 'Table', movement: 'fixed', category: 'furniture', outline: square(5, 5, 2) },
+    { id: 'statue', name: 'Statue', movement: 'fixed', category: 'artwork', outline: square(-7, 7, 0.5) },
+    { id: 'pillar', name: 'Pillar', movement: 'fixed', category: 'structure', outline: square(-7, -7, 0.5) },
     { id: 'cup', name: 'Cup', movement: 'movable', outline: square(5, 5, 0.5) },
     { id: 'scan', name: 'Room scan', movement: 'fixed', outline: square(0, 0, 9) },
   ],
@@ -218,12 +220,12 @@ test('map shows modes and people; the large map names displays, people and objec
   fixture.canvas.dispatchEvent({ type: 'click' });
   for (const context of [fixture.canvas.context, fixture.expandedCanvas.context]) {
     const colors = context.operations.map((operation) => operation.color);
-    ['#7FB2FF', '#8B93A7', '#FFB74D', '#FFD700', '#123456', '#00E676'].forEach((color) => assert.ok(colors.includes(color), `missing ${color}`));
+    ['#7FB2FF', '#FF6E6E', '#8B93A7', '#FFB74D', '#FFD700', '#123456', '#00E676'].forEach((color) => assert.ok(colors.includes(color), `missing ${color}`));
     assert.ok(context.operations.some(({ name, args }) => name === 'rotate' && args[0] === 0.5));
   }
   const names = (context) => context.operations.filter(({ name }) => name === 'fillText').map(({ args }) => args[0]);
   assert.deepEqual(names(fixture.canvas.context), []);
-  assert.deepEqual(new Set(names(fixture.expandedCanvas.context)), new Set(['TV', 'Guest', 'You', 'Table', 'Cup', 'Start']));
+  assert.deepEqual(new Set(names(fixture.expandedCanvas.context)), new Set(['TV', 'Guest', 'You', 'Table', 'Cup', 'Statue', 'Pillar', 'Start']));
   assert.match(visibleText(fixture.document), /Linked to a real object/);
 });
 
@@ -237,6 +239,8 @@ test('plan keeps one scale in a long room and finds the smallest object under th
   assert.equal(at(5, 5), 'cup');
   assert.equal(at(6.5, 6.5), 'table');
   assert.equal(at(-5, 5), undefined);
+  assert.equal(at(-7, 7), 'statue');
+  assert.equal(at(-7, -7), undefined);
 });
 
 test('clicking the large map selects an object or goes to the floor point, then closes', () => {

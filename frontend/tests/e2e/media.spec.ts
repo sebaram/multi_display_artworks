@@ -179,7 +179,7 @@ test("actual splat source replacement preserves clipping and disposes each old c
         .locator(".room-inspector form")
         .evaluate((form: HTMLFormElement) => form.checkValidity()),
     ).toBe(true);
-    await page.getByRole("button", { name: "작품 변경 저장" }).click();
+    await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(
       page.getByText("저장했습니다.", { exact: true }),
     ).toBeVisible();
@@ -256,7 +256,7 @@ test("actual splat source replacement preserves clipping and disposes each old c
       .locator("a-scene canvas.a-canvas")
       .screenshot({ path: "test-results/splat-replaced.png" });
     expect(originalPixels.equals(alternatePixels)).toBe(false);
-    await page.getByRole("button", { name: "작품 변경 저장" }).click();
+    await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(
       page.getByText("저장했습니다.", { exact: true }),
     ).toBeVisible();
@@ -284,7 +284,7 @@ test("actual splat source replacement preserves clipping and disposes each old c
         );
       }),
     ).toBe(true);
-    await page.getByRole("button", { name: "작품 변경 저장" }).click();
+    await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(
       page.getByText("저장했습니다.", { exact: true }),
     ).toBeVisible();

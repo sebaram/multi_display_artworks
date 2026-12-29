@@ -207,6 +207,24 @@ def test_layout_context_uses_visible_membership_with_missing_reverse_link(client
                                position_x=0, position_y=0, position_z=0)]}, str(room.pk))
 
 
+def test_layout_only_moves_artworks(client, database):
+    from metamuseum import models as m
+    from metamuseum.services import providers
+    model = m.GLTFmodel.objects.first()
+    room = str(model.wall.room.pk)
+    move = {'arrangements': [dict(element_id=str(model.pk), wall_name=model.wall.name, position_x=0, position_y=0, position_z=0)]}
+    providers.validate_layout(move, room)
+    m.GLTFmodel.objects(pk=model.pk).update(set__category='furniture')
+    listed = json.loads(providers.prompt_context(room, 'x', artworks_only=True))['elements']
+    assert listed and str(model.pk) not in [item['id'] for item in listed]
+    with pytest.raises(HTTPException, match='layout_room_or_element_mismatch'):
+        providers.validate_layout(move, room)
+    for kind in (m.GLTFmodel, m.Image, m.GaussianSplat, m.Webpage):
+        kind.objects.update(set__category='structure')
+    with pytest.raises(HTTPException, match='no_artworks_to_arrange'):
+        providers.prompt_context(room, 'x', artworks_only=True)
+
+
 def test_effects_are_arrays_and_expire(client, csrf):
     from metamuseum import models as m
     room = m.Room.objects.first()

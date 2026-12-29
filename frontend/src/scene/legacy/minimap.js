@@ -2,7 +2,8 @@ import { translate as t, subscribeLocale } from '../../app/locale-state.js';
 
 const COLORS = {
   display: '#7FB2FF',
-  fixed: '#8B93A7',
+  artwork: '#FF6E6E',
+  furniture: '#8B93A7',
   movable: '#FFB74D',
   linked: '#CE93D8',
   preset: '#FFD700',
@@ -31,6 +32,9 @@ export function planView(boundary, width, height) {
   };
 }
 
+/** Something that can move shows how; otherwise the colour shows what it is. */
+const objectColor = ({ movement, category }) => COLORS[movement] ?? COLORS[category] ?? COLORS.furniture;
+
 function outlineArea(outline) {
   return Math.abs(outline.reduce((sum, [x, z], i) => {
     const [nextX, nextZ] = outline[(i + 1) % outline.length];
@@ -46,7 +50,8 @@ function visibleObjects(plan, view) {
 
 export function objectAt(plan, view, x, y) {
   const tolerance = 5;
-  return visibleObjects(plan, view).reverse().find(({ outline }) => {
+  return visibleObjects(plan, view).reverse().find(({ outline, category }) => {
+    if (category === 'structure') return false;
     const points = outline.map(([worldX, worldZ]) => view.toScreen(worldX, worldZ));
     let inside = false;
     for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
@@ -92,10 +97,10 @@ function drawRoomMap(context, width, height, { presets, boundary, plan, labels, 
     const active = object.selected || object.id === hovered;
     trace(object.outline);
     context.globalAlpha = active ? 0.95 : 0.6;
-    context.fillStyle = COLORS[object.movement] ?? COLORS.fixed;
-    context.fill();
+    context.fillStyle = objectColor(object);
+    if (object.category !== 'structure') context.fill();
     context.globalAlpha = 1;
-    context.strokeStyle = active ? '#FFFFFF' : COLORS[object.movement] ?? COLORS.fixed;
+    context.strokeStyle = active ? '#FFFFFF' : objectColor(object);
     context.lineWidth = active ? 2 : 1;
     context.stroke();
     names.push({ text: object.name, at: centre(object.outline), color: '#FFFFFF', first: active });
@@ -174,17 +179,19 @@ function createLegend(document, label) {
   legend.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;padding:0;margin:12px 0 0;font:13px sans-serif;';
   [
     ['화면·벽', 'Display', COLORS.display],
-    ['고정', 'Fixed', COLORS.fixed],
+    ['작품', 'Artwork', COLORS.artwork],
+    ['가구', 'Furniture', COLORS.furniture],
+    ['건물 (외곽선)', 'Building (outline)', COLORS.furniture, true],
     ['이동 가능', 'Movable', COLORS.movable],
     ['실물 연동', 'Linked to a real object', COLORS.linked],
     ['지정 위치', 'Saved location', COLORS.preset],
     ['나', 'You', COLORS.me],
-  ].forEach(([ko, en, color]) => {
+  ].forEach(([ko, en, color, outline]) => {
     const item = document.createElement('li');
     item.style.cssText = 'display:flex;align-items:center;gap:6px;';
     const swatch = document.createElement('span');
     swatch.setAttribute('aria-hidden', 'true');
-    swatch.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:50%;background:${color};`;
+    swatch.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:50%;box-sizing:border-box;border:2px solid ${color};background:${outline ? 'transparent' : color};`;
     const text = document.createElement('span');
     label(text, ko, en);
     item.append(swatch, text);

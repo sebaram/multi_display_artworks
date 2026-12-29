@@ -371,6 +371,7 @@ export function mountRoom({
       const root = entity("a-entity", {
         "data-element-id": element.id,
         "data-element-type": element.wall_element_type,
+        "data-category": element.category || "artwork",
         class: element.movement === "movable" ? "artwork movable-object" : "artwork",
         position: elementPosition(element, wall),
         rotation: `${element.rotation_x || 0} ${element.rotation_y || 0} ${element.rotation_z || 0}`,
@@ -436,7 +437,7 @@ export function mountRoom({
             class: "artwork-source",
           }),
         );
-      const select = () => { if (bootstrap.displayOnly || dragMoved) return; pinnedSelection = element.id; lastResidency = -Infinity; services.onSelect?.(element.id); };
+      const select = () => { if (bootstrap.displayOnly || dragMoved || (root.dataset.category === "structure" && !bootstrap.isAdmin)) return; pinnedSelection = element.id; lastResidency = -Infinity; services.onSelect?.(element.id); };
       root.addEventListener("click", select);
       const down = (event: any) => {
         const entry = elementNodes.get(element.id), point = event.detail?.intersection?.point;
@@ -896,7 +897,7 @@ export function mountRoom({
       outline: floorOutline(box(wall.width, wall.height, wall.depth), node.object3D.matrixWorld.elements),
     }] : []),
     objects: () => [...elementNodes].flatMap(([id, { node, data, source }]) => node.object3D ? [{
-      id, name: shortName(data.name), movement: data.movement || "fixed", selected: id === pinnedSelection,
+      id, name: shortName(data.name), movement: data.movement || "fixed", category: data.category || "artwork", selected: id === pinnedSelection,
       outline: floorOutline(source?.localBounds || box(data.width || 0.3, data.height || 0.3, 0.02), node.object3D.matrixWorld.elements),
     }] : []),
     select: (id: string) => services.onSelect?.(id),
@@ -1003,6 +1004,7 @@ export function mountRoom({
         }
         entry.data = { ...entry.data, ...patch };
         entry.node.classList.toggle("movable-object", entry.data.movement === "movable");
+        entry.node.dataset.category = entry.data.category || "artwork";
         entry.node.setAttribute(
           "position",
           Object.values(elementPosition(entry.data, entry.wall)).join(" "),

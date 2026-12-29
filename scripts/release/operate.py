@@ -711,7 +711,7 @@ def setup_lab_room(args):
     """Add the N5 XR Studio room to the live database, using the published image's own script."""
     require((args.attempt_dir / "promoted.json").is_file(), "Publish this attempt before adding the lab room")
     load_hold(args.attempt_dir, allow_published=True)
-    # The script only creates missing pieces, so repeating it is safe. It prints public page links only.
+    # The script only creates missing pieces and fills empty categories, so repeating it is safe. It prints public page links only.
     print(command(["docker", "exec", CONTAINER, "python", "scripts/setup_lab_room.py", "--furniture"]).decode(), flush=True)
 
 

@@ -88,6 +88,7 @@ const errors: Record<string, [string, string]> = {
     "연결하지 못했습니다. 네트워크를 확인하세요.",
     "Unable to connect. Check your network.",
   ],
+  no_artworks_to_arrange: ["이 공간에는 배치할 작품이 없습니다.", "This room has no artworks to arrange."],
   image_required: ["작품을 선택하세요.", "Select an artwork."],
   invalid_image_url: [
     "이미지 주소가 올바르지 않습니다.",

@@ -138,12 +138,12 @@ test("saving an artwork preserves camera, microphone, scene and another artwork 
       (window as any).__camera.setAttribute("position", "1 1.6 5");
       (window as any).__voiceButton = document.querySelector("#voice-btn");
     });
-    await page.getByRole("button", { name: /작품 목록/ }).click();
+    await page.getByRole("button", { name: /공간 구성/ }).click();
     await page.getByRole("button", { name: "▧ Save A 이미지" }).click();
     await page.getByLabel("가로 X", { exact: true }).fill("1.2");
     await page.getByRole("button", { name: "▧ Save B 이미지" }).click();
     await page.getByLabel("가로 X", { exact: true }).fill("2.3");
-    await page.getByRole("button", { name: "작품 변경 저장" }).click();
+    await page.getByRole("button", { name: "변경 저장" }).click();
     await expect(
       page.getByText("저장했습니다.", { exact: true }),
     ).toBeVisible();

@@ -19,8 +19,8 @@ test("real catalog preserves room, wall and element links", async ({
   await expect(page.locator("a-scene")).toHaveCount(1);
   await expect(page.locator("a-scene canvas")).toBeVisible({ timeout: 20000 });
   await expect.poll(()=>page.locator('a-scene').evaluate((scene:any)=>scene.hasLoaded),{timeout:20000}).toBe(true);
-  await page.getByRole("button", { name: /작품 목록/ }).click();
-  await expect(page.getByRole("heading", { name: "전시 작품" })).toBeVisible();
+  await page.getByRole("button", { name: /공간 구성/ }).click();
+  await expect(page.getByRole("heading", { name: "공간 구성" })).toBeVisible();
   await page.screenshot({ path: "test-results/gallery-room.png" });
   expect(errors).toEqual([]);
 });

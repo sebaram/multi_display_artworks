@@ -116,7 +116,7 @@ it("opens wall links as clean read-only displays instead of room visitor screens
   await open("wall", "wall_id=w");
   expect(mocks.mount.mock.calls[0][0].bootstrap.displayOnly).toBe(true);
   expect(screen.queryByRole("button", { name: "VR 입장" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /작품 목록/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /공간 구성/ })).toBeNull();
 });
 
 it("keeps the separate YouTube viewer available without granting display playback control", async () => {
@@ -217,10 +217,10 @@ it("ignores legacy artwork selection in the read-only wall display and still ref
     .mockResolvedValueOnce(head('"v1"'))
     .mockResolvedValue(head('"v2"'));
   await open("wall", "wall_id=w&wall_element_id=art&refresh=1");
-  expect(screen.queryByLabelText("작품 이름")).toBeNull();
+  expect(screen.queryByLabelText("이름")).toBeNull();
   fireEvent.keyDown(window, { key: "ArrowRight" });
   await tick();
-  expect(screen.queryByLabelText("작품 이름")).toBeNull();
+  expect(screen.queryByLabelText("이름")).toBeNull();
   expect(mocks.api).toHaveBeenCalledTimes(2);
   expect(mocks.mount).toHaveBeenCalledTimes(2);
 });

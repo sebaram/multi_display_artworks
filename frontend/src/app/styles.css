@@ -790,6 +790,11 @@ body:has(.room-inspector) #minimap-canvas {
 .artwork-list h2 {
   font-size: 16px;
 }
+.artwork-list h3 {
+  margin: 14px 8px 2px;
+  font-size: 11px;
+  color: #98adad;
+}
 .artwork-list .section-heading {
   margin-bottom: 10px;
 }

@@ -20,7 +20,7 @@ export function createSceneGaze(scene: any, THREE: any) {
   function collect(head: Transform, time: number) {
     if (time - refreshed >= 1000) {
       // People are always considered before artwork when the scene exceeds the scan cap.
-      nodes = [...scene.querySelectorAll('[id^="camera-"]'), ...scene.querySelectorAll('[data-element-id]')].slice(0, 128) as Element[];
+      nodes = [...scene.querySelectorAll('[id^="camera-"]'), ...scene.querySelectorAll('[data-element-id]:not([data-category="furniture"], [data-category="structure"])')].slice(0, 128) as Element[];
       walls = [...scene.querySelectorAll('[data-wall-id] > a-box')].slice(0, 128)
         .map((el: any) => el.object3D).filter(Boolean);
       for (const wall of walls) wall.updateWorldMatrix(true, true);

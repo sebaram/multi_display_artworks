@@ -70,6 +70,11 @@ export default function Room({
   const movementLabels: Record<string, string> = {
     movable: t("이동 가능", "Movable"), linked: t("실물 연동", "Linked"),
   };
+  const categories = [
+    ["artwork", t("작품", "Artwork"), t("작품", "Artworks")],
+    ["furniture", t("가구", "Furniture"), t("가구", "Furniture")],
+    ["structure", t("건물", "Building"), t("건물", "Building")],
+  ] as const;
   const [ai, setAI] = useState(false);
   const [youtube, setYouTube] = useState<
     { wallId: string; layerId: string; route: string } | undefined
@@ -501,7 +506,7 @@ export default function Room({
           </small>
         </div>
         <button aria-expanded={list} onClick={() => setList(!list)}>
-          {t("작품 목록", "Artwork list")} <span>{elements.length}</span>
+          {t("공간 구성", "In this room")} <span>{elements.length}</span>
         </button>
         {/* A room has its own Share button with a QR code in the toolbar. */}
         {mode !== "room" && (
@@ -697,30 +702,38 @@ export default function Room({
       {list && (
         <aside className="artwork-list">
           <div className="section-heading">
-            <h2>{t("전시 작품", "Exhibited artworks")}</h2>
-            <button onClick={() => setList(false)} aria-label={t("작품 목록 닫기", "Close artwork list")}>
+            <h2>{t("공간 구성", "In this room")}</h2>
+            <button onClick={() => setList(false)} aria-label={t("공간 구성 닫기", "Close room list")}>
               ×
             </button>
           </div>
-          {elements.map((e) => (
-            <button
-              key={e.id}
-              className={selected === e.id ? "selected" : ""}
-              onClick={() => {
-                setSelected(e.id);
-                setStatus("");
-              }}
-            >
-              <span>{e.wall_element_type === "image" ? "▧" : "◇"}</span>
-              <span>
-                {e.name}
-                <small>
-                  {typeLabels[e.wall_element_type] || e.wall_element_type}
-                  {e.movement && e.movement !== "fixed" && ` · ${movementLabels[e.movement]}`}
-                </small>
-              </span>
-            </button>
-          ))}
+          {categories.map(([category, , heading]) => {
+            const group = elements.filter((e) => (e.category || "artwork") === category);
+            return group.length > 0 && (
+            <section key={category} aria-label={heading}>
+              <h3>{heading} <span>{group.length}</span></h3>
+              {group.map((e) => (
+                <button
+                  key={e.id}
+                  className={selected === e.id ? "selected" : ""}
+                  onClick={() => {
+                    setSelected(e.id);
+                    setStatus("");
+                  }}
+                >
+                  <span>{e.wall_element_type === "image" ? "▧" : "◇"}</span>
+                  <span>
+                    {e.name}
+                    <small>
+                      {typeLabels[e.wall_element_type] || e.wall_element_type}
+                      {e.movement && e.movement !== "fixed" && ` · ${movementLabels[e.movement]}`}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </section>
+            );
+          })}
           {data?.walls
             .filter((w) => w.id)
             .map((w) => (
@@ -781,12 +794,12 @@ export default function Room({
         <aside className="inspector room-inspector">
           <div className="section-heading">
             <div>
-              <div className="eyebrow">{t("작품", "ARTWORK")} / {typeLabels[draft.wall_element_type] || draft.wall_element_type}</div>
+              <div className="eyebrow">{categories.find(([category]) => category === (draft.category || "artwork"))?.[1]} / {typeLabels[draft.wall_element_type] || draft.wall_element_type}</div>
               <h2>{draft.name}</h2>
             </div>
             <button
               onClick={() => setSelected(null)}
-              aria-label={t("작품 정보 닫기", "Close artwork details")}
+              aria-label={t("정보 닫기", "Close details")}
             >
               ×
             </button>
@@ -808,7 +821,7 @@ export default function Room({
           <Link
             to={`/element?wall_element_id=${draft.id}&type=${draft.wall_element_type}`}
           >
-            {t("작품 단독 보기 ↗", "View artwork on its own ↗")}
+            {t("단독 보기 ↗", "View on its own ↗")}
           </Link>
           {draft.wall_element_type === "webpage" && (
             <Webpage url={String(draft.webpage_url || draft.url || "")} />
@@ -823,7 +836,7 @@ export default function Room({
                 draft.webpage_url,
             )}
           >
-            {t("작품 원본 열기 ↗", "Open original artwork ↗")}
+            {t("원본 파일 열기 ↗", "Open original file ↗")}
           </a>
           {session.is_admin && (
             <form
@@ -851,6 +864,7 @@ export default function Room({
                     "gltf_url",
                     "webpage_url",
                     "movement",
+                    "category",
                   ];
                   const body = Object.fromEntries(
                     fields
@@ -897,13 +911,22 @@ export default function Room({
               }}
             >
               <LanguageSwitcher />
-              <div className="form-section">{t("작품 편집 · 월 기준 좌표 (m)", "Edit artwork · Wall coordinates (m)")}</div>
+              <div className="form-section">{t("편집 · 월 기준 좌표 (m)", "Edit · Wall coordinates (m)")}</div>
               <label>
-                {t("작품 이름", "Artwork name")}
+                {t("이름", "Name")}
                 <input
                   value={draft.name || ""}
                   onChange={(e) => patch({ name: e.target.value })}
                 />
+              </label>
+              <label>
+                {t("종류", "Type")}
+                <select
+                  value={draft.category || "artwork"}
+                  onChange={(e) => patch({ category: e.target.value as ElementDTO["category"] })}
+                >
+                  {categories.map(([category, label]) => <option key={category} value={category}>{label}</option>)}
+                </select>
               </label>
               <label>
                 {t("이동 방식", "Who can move it")}
@@ -1001,13 +1024,14 @@ export default function Room({
               )}
               <p className="muted">{t("방향키: 1cm 이동 · Shift: 10cm 이동", "Arrow keys: move 1 cm · Shift: move 10 cm")}</p>
               <button className="primary" disabled={busy}>
-                {busy ? t("저장 중…", "Saving…") : t("작품 변경 저장", "Save artwork changes")}
+                {busy ? t("저장 중…", "Saving…") : t("변경 저장", "Save changes")}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   if (original) {
-                    patch(original);
+                    // A saved object leaves out what was never set, so clear those first.
+                    patch({ category: undefined, movement: undefined, ...original });
                     setStatus(t("변경을 되돌렸습니다.", "Changes reverted."));
                   }
                 }}

@@ -82,10 +82,10 @@ it("stops on app focus loss and ignores the abandoned drag until a fresh touch",
 it("stops when a room panel or modal is opened", async () => {
   const { zone } = await openRoom();
   drag(zone, 100, 64);
-  fireEvent.click(screen.getByRole("button", { name: /^작품 목록 \d/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^공간 구성 \d/ }));
   expect(scene.move).toHaveBeenLastCalledWith(0, 0);
   expect(zone).toHaveAttribute("aria-disabled", "true");
-  fireEvent.click(screen.getByRole("button", { name: "작품 목록 닫기" }));
+  fireEvent.click(screen.getByRole("button", { name: "공간 구성 닫기" }));
   fireEvent.mouseUp(document);
   drag(zone, 100, 64);
   const dialog = document.createElement("dialog");

@@ -1,7 +1,8 @@
 """Create the lab room: one wall per physical display, plus an optional room scan.
 
 Run again with --scan FILE to copy in a new scan and replace the old one. Existing displays keep any corrections.
---furniture adds the models from tools/studio/generate_furniture.py; pieces already placed stay where they are.
+--furniture adds the models from tools/studio/generate_furniture.py; pieces already placed stay where they are
+and only get a category if they have none.
 """
 import argparse
 import shutil
@@ -73,6 +74,7 @@ def set_scan(floor, url):
         values = dict(gltf_url=url, default_rotation='90 0 0', position_z=0.)
     else:
         values = dict(splat_url=url, rotation_x=90.)
+    values['category'] = 'structure'
     if existing:
         # Keep alignment made in the editor; only the file changes.
         gallery.save(resource, {k: v for k, v in values.items() if k.endswith('_url')}, str(existing.pk))
@@ -84,11 +86,14 @@ def set_scan(floor, url):
 def add_furniture(floor):
     for name, model, x, z, degrees in FURNITURE:
         name = f'{ROOM} {name}'
-        if not m_named('gltfs', name):
+        existing = m_named('gltfs', name)
+        if existing and not existing.category:
+            gallery.save('gltfs', dict(category='furniture'), str(existing.pk))
+        elif not existing:
             # The floor's local Y points to world -Z.
             gallery.save('gltfs', dict(name=name, description='Simple model; size and position estimated from photos',
                 wall=str(floor.pk), gltf_url=MODEL_URL + model + '.glb', default_rotation='90 0 0', position=f'{x} {-z} 0',
-                position_x=float(x), position_y=float(-z), position_z=0., rotation_z=float(degrees),
+                position_x=float(x), position_y=float(-z), position_z=0., rotation_z=float(degrees), category='furniture',
                 # Chairs and stools get moved in the real room, so visitors must not move their copies.
                 movement='linked' if model in ('office-chair', 'stool') else 'fixed'))
 

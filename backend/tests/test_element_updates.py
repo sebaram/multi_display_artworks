@@ -49,11 +49,17 @@ def test_furniture_uses_shipped_models_and_keeps_moved_pieces(client, database, 
     from setup_lab_room import FURNITURE, setup
     setup(settings, furniture=True)
     chair = m.GLTFmodel.objects.get(name='N5 XR Studio chair 1')
+    assert (chair.category, chair.movement) == ('furniture', 'linked')
     m.GLTFmodel.objects(pk=chair.pk).update(set__position_x=0.)
+    # An older room has no categories yet; one an administrator chose stays.
+    m.GLTFmodel.objects(name='N5 XR Studio bin').update(unset__category=1)
+    m.GLTFmodel.objects(name='N5 XR Studio shelf').update(set__category='artwork')
     setup(settings, furniture=True)
     pieces = m.GLTFmodel.objects(name__startswith='N5 XR Studio ')
     assert pieces.count() == len(FURNITURE)
     assert m.GLTFmodel.objects.get(pk=chair.pk).position_x == 0
+    assert m.GLTFmodel.objects.get(name='N5 XR Studio bin').category == 'furniture'
+    assert m.GLTFmodel.objects.get(name='N5 XR Studio shelf').category == 'artwork'
     for piece in pieces:
         assert (STATIC / piece.gltf_url.removeprefix('/static/')).read_bytes()[:4] == b'glTF'
 

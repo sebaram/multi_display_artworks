@@ -26,6 +26,8 @@ export type ElementDTO = DocumentDTO & {
   rotation_z?: number;
   /** Unset means fixed. */
   movement?: "fixed" | "movable" | "linked";
+  /** Unset means artwork. */
+  category?: "artwork" | "furniture" | "structure";
   image_url?: string;
   splat_url?: string;
   gltf_url?: string;

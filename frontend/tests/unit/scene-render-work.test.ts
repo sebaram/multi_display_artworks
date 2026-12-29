@@ -62,3 +62,16 @@ it("sizes a late-applied wall with the current mobile resolution", async () => {
   expect((document.querySelector("#design-w") as HTMLCanvasElement).width).toBe(768);
   room.dispose();
 });
+
+it("uploads the design canvas raw and decodes its colour in the shader", () => {
+  vi.stubGlobal("AFRAME", { components: { "boundary-clamp": {} }, registerComponent: vi.fn(), THREE: { Raycaster: class {} } });
+  const room = mountRoom({ container: document.body, bootstrap: { walls: [{ id: "w", width: 6, height: 4, depth: .2, position: "0 0 -5", rotation: "0 0 0", elements: [], design: { revision: 1, config: { state: { paused: true } } } }] } as any });
+  const surface: any = document.querySelector(".wall-surface");
+  const material: any = { map: { colorSpace: "srgb", dispose: vi.fn() } };
+  surface.getObject3D = () => ({ material });
+  surface.dispatchEvent(new Event("materialtextureloaded"));
+  surface.dispatchEvent(new Event("materialtextureloaded"));
+  expect(material).toMatchObject({ map: { colorSpace: "" }, defines: { DECODE_VIDEO_TEXTURE: "" }, needsUpdate: true });
+  expect(material.map.dispose).toHaveBeenCalledTimes(1);
+  room.dispose();
+});

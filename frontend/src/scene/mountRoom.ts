@@ -271,6 +271,17 @@ export function mountRoom({
         "material",
         `shader: flat; side: double; src: #${canvas.id}`,
       );
+    // Browsers fill an sRGB texture from a canvas about 20x slower than a plain one
+    // (10 ms against 0.5 ms), so upload it raw and decode the colour in the shader.
+    surface.addEventListener("materialtextureloaded", () => {
+      const material = (surface as any).getObject3D("mesh")?.material;
+      if (!material?.map || material.map.colorSpace === "") return;
+      material.map.colorSpace = "";
+      material.map.dispose();
+      material.map.needsUpdate = true;
+      material.defines = { ...material.defines, DECODE_VIDEO_TEXTURE: "" };
+      material.needsUpdate = true;
+    });
     surface.addEventListener("loaded", bindTexture, { once: true });
     node.append(surface);
     if ((surface as any).hasLoaded) bindTexture();

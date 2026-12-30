@@ -788,6 +788,223 @@ small {
 .dock-group .tile[data-live="true"] {
   background: #2f7d4f;
 }
+/* Expressions */
+.expression-panel {
+  display: block !important;
+  width: 284px;
+  max-height: calc(100dvh - 200px);
+  overflow-y: auto;
+  white-space: normal !important;
+  background: none !important;
+}
+.expression-panel h3 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+}
+.expression-panel p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c8d6d8;
+}
+.expression-panel > .expression-grid + p {
+  margin: 12px 0 0;
+}
+.expression-panel .expression-signs {
+  font-size: 16px;
+}
+.expression-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.expression-grid > div {
+  position: relative;
+}
+.expression-grid button[data-icon] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: #ffffff12;
+  color: inherit;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.expression-grid button[data-icon]::before {
+  font-size: 22px;
+}
+.expression-grid small {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+}
+.expression-grid .expression-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+}
+.expression-grid button:hover,
+.expression-switch:hover {
+  background: #35505b;
+}
+.expression-panel .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9ed7cb;
+  font-size: 12px;
+  text-decoration: underline;
+}
+.expression-switch {
+  width: 100%;
+  border-color: #ffffff30;
+  background: #2f7d4f;
+  color: #fff;
+  font-size: 13px;
+}
+.expression-status {
+  position: fixed;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 10002;
+}
+.expression-note {
+  width: max-content;
+  max-width: min(420px, 92vw);
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 18px;
+  background: #eef6f3;
+  color: #17333a;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 6px 24px #0007;
+  pointer-events: none;
+  z-index: 10002;
+}
+.expression-note.hint {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.room-bottom:has(details[open]) .hint {
+  display: none;
+}
+.webcam-card {
+  position: fixed;
+  left: 18px;
+  bottom: 100px;
+  width: 170px;
+  padding: 8px;
+  border: 1px solid #ffffff30;
+  border-radius: 14px;
+  background: #1b2a33;
+  color: #e4efee;
+  box-shadow: 0 8px 32px #0008;
+  z-index: 6;
+}
+.webcam-card video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #0d161c;
+  transform: scaleX(-1);
+}
+.webcam-card video[hidden] {
+  display: none;
+}
+.webcam-card p {
+  margin: 7px 2px;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+.webcam-card button {
+  width: 100%;
+  padding: 6px;
+  color: #202c30;
+  font-size: 12px;
+}
+.expression-editor button {
+  color: #17232f;
+}
+.expression-editor button.primary {
+  color: #fff;
+}
+.emoji-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+.emoji-choice legend,
+.expression-voice strong {
+  padding: 0;
+  margin-bottom: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.emoji-choice button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: #ffffff14;
+  border-color: transparent;
+  font-size: 19px;
+}
+.emoji-choice button[aria-pressed="true"] {
+  background: #35706f;
+  border-color: #9ed7cb;
+}
+.expression-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.expression-voice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.expression-voice strong,
+.expression-voice p {
+  width: 100%;
+  margin: 0;
+}
+.expression-voice p {
+  color: #c3d0d7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.expression-voice button {
+  padding: 7px 11px;
+  font-size: 12px;
+}
+.expression-voice .recording {
+  background: #d8434f;
+  color: #fff;
+}
 /* The whole tile opens the browser's own list. */
 .dock-group .tile select {
   position: absolute;
@@ -1224,6 +1441,13 @@ body:has(.has-inspector) #minimap-canvas {
   .room-menu,
   .shared-playback {
     position: static;
+  }
+  .webcam-card {
+    top: 56px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    width: 120px;
   }
   .room-menu-items,
   .shared-playback[open] > .form-actions {

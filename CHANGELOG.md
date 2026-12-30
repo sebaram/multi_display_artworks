@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Split avatar expressions into a panel of eight presets and a separate webcam mode, each explained where it is used. Other visitors see a real emoji above the head, plus a changed face and arm movement on human avatars. Visitors can create their own expression from an emoji, a face, a gesture and up to three seconds of recorded voice.
+- Webcam mode now recognises five faces and two hand signs with MediaPipe instead of a smile with face-api.js, runs beside the page, shows what it recognised and can be turned off. Video is never sent.
 - Regroup the room's controls: visitor, share, language and the room list along the top; icon buttons grouped by movement, sound and voice, expressions, video and VR/AR along the bottom; administrator actions in one Manage menu. The list, object details and AI curation now share one place on the right. On phones the voice buttons no longer overlap the bottom row. Remove the second "Enter VR / Hands" button; Enter VR does the same.
 - Give every object a type (artwork, furniture or building) that the room list, map, avatar gaze and AI curation respect. The lab room setup step marks its own pieces as furniture where no type is set.
 - Copy animated display designs into the room about 20x faster by decoding their colour in the shader; a room with four displays in view goes from about 20 to 60 frames per second on the test PC.

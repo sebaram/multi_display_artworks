@@ -1,5 +1,4 @@
 import { io } from "socket.io-client";
-import { translate as t, subscribeLocale } from '../app/i18n';
 import { createLifetime } from "./lifetime";
 import {
   openVisitorSession,
@@ -17,7 +16,9 @@ import {
 import { createRenderLoop } from "./legacy/rendering/render-loop.js";
 import { mountMinimap } from "./legacy/minimap.js";
 import { mountHandTracking } from "./legacy/interaction/hand-tracking.js";
-import { createAvatarExpressions } from "./avatar-expression.js";
+import { createAvatarExpressions, createEmojiSprite } from "./avatar-expression.js";
+import { playClip } from "./voice-clip";
+import { mountExpressions } from "../features/room/Expressions";
 import { createVoiceChat } from "./voice-chat.js";
 import { createRoomEffects } from "./room-effects.js";
 import { mountShare } from "./legacy/ui/share.js";
@@ -106,39 +107,14 @@ export async function startRealtime(
   life.add(renderer.destroy);
   const expressions = createAvatarExpressions({
     document,
-    navigator,
-    setInterval: window.setInterval.bind(window),
-    clearInterval: window.clearInterval.bind(window),
     setTimeout: timer,
-    now: Date.now,
-    console,
-    autoStart: false,
+    now: () => performance.now(),
+    createEmoji: (emoji: string) => createEmojiSprite((window as any).AFRAME.THREE, document, emoji),
+    playVoice: playClip,
+    canHear: () => canHear(),
+    onSilenced: () => expressionUI?.update({ silenced: true }),
   });
   life.add(expressions.destroy);
-  const expressionSlot = document.getElementById("room-expression") ?? document.getElementById("room-toolbar");
-  const expressionButton = document.createElement("button");
-  const manualExpression = document.createElement("button");
-  for (const [button, icon] of [[manualExpression, "😊"], [expressionButton, "📷"]] as const) {
-    button.className = "tile";
-    button.dataset.icon = icon;
-    expressionSlot?.append(button);
-    life.add(() => button.remove());
-  }
-  const updateExpressionLabels = () => {
-    expressionButton.textContent = t('표정 감지', 'Face detect');
-    expressionButton.title = expressionButton.disabled
-      ? t('표정 감지 켜짐', 'Expression detection on') : t('표정 감지 시작', 'Start expression detection');
-    manualExpression.textContent = t('표정 짓기', 'Smile');
-  };
-  updateExpressionLabels();
-  life.add(subscribeLocale(updateExpressionLabels));
-  expressionButton.onclick = () => {
-    expressions.enable();
-    expressionButton.disabled = true;
-    expressionButton.setAttribute("aria-pressed", "true");
-    updateExpressionLabels();
-  };
-  manualExpression.onclick = () => expressions.showLocalExpression('😊');
   const voice = createVoiceChat({
     document,
     navigator,
@@ -149,6 +125,9 @@ export async function startRealtime(
     AudioContext: window.AudioContext,
   });
   life.add(voice.destroy);
+  // Clips are heard by visitors who turned the room's sound on or joined the voice chat.
+  let soundOn = false;
+  const canHear = () => soundOn || voice.active();
   const effects = createRoomEffects({
     document,
     fetch: window.fetch.bind(window),
@@ -156,25 +135,26 @@ export async function startRealtime(
   });
   life.add(effects.destroy);
   let client: any;
-  const panel = bootstrapRoomProfile({
+  const customize = () => {
+    if (closeEditor) return;
+    let scope = saved;
+    closeEditor = mountAvatarEditor({
+      catalog, initial: normalizeAppearance(panel.profile.appearance ?? panel.profile, catalog),
+      onApply: async appearance => { panel.applyProfile(await saveAppearance({ ...panel.profile, appearance }, scope)); },
+      onReload: async () => {
+        // Cancel must leave the public profile and its saved scope together.
+        scope = await api<SavedAvatar>('/api/v1/me/avatar');
+        return resolveSavedProfile(panel.profile, scope, sessionStorage, catalog).appearance;
+      },
+      onClose: () => { closeEditor = undefined; },
+    });
+  };
+  const panel: any = bootstrapRoomProfile({
     bootstrapData: data,
     visitorSession: visitor,
     document,
     persistAppearance: saveAppearance,
-    onCustomize: () => {
-      if (closeEditor) return;
-      let scope = saved;
-      closeEditor = mountAvatarEditor({
-        catalog, initial: normalizeAppearance(panel.profile.appearance ?? panel.profile, catalog),
-        onApply: async appearance => { panel.applyProfile(await saveAppearance({ ...panel.profile, appearance }, scope)); },
-        onReload: async () => {
-          // Cancel must leave the public profile and its saved scope together.
-          scope = await api<SavedAvatar>('/api/v1/me/avatar');
-          return resolveSavedProfile(panel.profile, scope, sessionStorage, catalog).appearance;
-        },
-        onClose: () => { closeEditor = undefined; },
-      });
-    },
+    onCustomize: customize,
     persistVisitorSession: (nextVisitor: any = visitor) => {
       visitor = nextVisitor;
       updateVisitorSession({
@@ -192,6 +172,21 @@ export async function startRealtime(
     current: () => normalizeAppearance(panel.profile.appearance ?? panel.profile, catalog),
     apply: async appearance => { panel.applyProfile(await saveAppearance({ ...panel.profile, appearance })); },
   }));
+  const expressionSlot = document.getElementById("room-expression");
+  const expressionUI = expressionSlot && mountExpressions(expressionSlot, {
+    play: expressions.play,
+    pauseSpeaking: voice.pauseSpeaking,
+    voiceOn: false,
+    silenced: false,
+    hasBody: true,
+    preview: () => {
+      const id = panel.profile.appearance?.presetId || panel.profile.avatarId;
+      const preset = catalog.presets.find((p) => p.id === id && p.kind === "humanoid") ?? catalog.presets.find((p) => p.kind === "humanoid")!;
+      return { preset, appearance: normalizeAppearance(preset.id === id ? (panel.profile.appearance ?? { presetId: id }) : { presetId: preset.id }, catalog) };
+    },
+    onCustomize: customize,
+  });
+  life.add(() => expressionUI?.close());
   let debug: any;
   const avatarBuffer = new AvatarPoseBuffer();
   const avatarDisplay = createRemoteAvatarDisplay({scene, buffer:avatarBuffer, targets:renderer.avatars, THREE:(window as any).AFRAME.THREE});
@@ -217,6 +212,10 @@ export async function startRealtime(
       handleSocketEvent(event: string, payload: any) {
         if (event === 'user_left') avatarBuffer.forget(payload?.userId);
         if (event === "expression") expressions.handleSocketEvent(payload);
+        if (event === "voice_admin_toggle") {
+          expressionUI?.update({ voiceOn: !!payload?.enabled });
+          if (!payload?.enabled) expressions.silence();
+        }
         voice.handleSocketEvent(event, payload);
         effects.handleSocketEvent(event, payload);
         onWallEvent?.(event, payload);
@@ -264,6 +263,7 @@ export async function startRealtime(
       preset = catalog.presets.find(
         (p) => p.id === (profile.appearance?.presetId || profile.avatarId),
       );
+    expressionUI?.update({ hasBody: preset?.kind === "humanoid" });
     if (preset?.kind !== "humanoid") {
       owner?.dispose();
       owner = undefined;
@@ -363,6 +363,7 @@ export async function startRealtime(
       ground,
       "full",
       sceneGaze.sample(xrSample?.head ?? { position: headPosition, orientation }, profile.appearance?.gaze, performance.now(), teleport),
+      expressions.gesture(),
     );
     avatarDisplay.stats.ownerMs = performance.now() - motionStart;
     outgoingTeleport ||= xrSample?.locomotion.teleport ?? teleport;
@@ -463,5 +464,11 @@ export async function startRealtime(
     });
     life.add(map.destroy);
   }
-  return { visitorId: visitor.visitorId, client, dispose: life.dispose };
+  return {
+    visitorId: visitor.visitorId, client, dispose: life.dispose,
+    sound(enabled: boolean) {
+      soundOn = enabled;
+      if (!canHear()) expressions.silence();
+    },
+  };
 }

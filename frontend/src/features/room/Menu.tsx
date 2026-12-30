@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** A group of less-used actions behind one tile. Closes after a choice, on Escape and on a press elsewhere. */
-export function Menu({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+export function Menu({ icon, label, live, children }: { icon: string; label: string; live?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const close = (event: Event) => {
@@ -23,7 +23,7 @@ export function Menu({ icon, label, children }: { icon: string; label: string; c
   }, []);
   return (
     <details className="room-menu" ref={root}>
-      <summary className="tile" data-icon={icon}>{label}</summary>
+      <summary className="tile" data-icon={icon} data-live={live}>{label}</summary>
       <div className="room-menu-items" onClick={() => { if (root.current) root.current.open = false; }}>
         {children}
       </div>

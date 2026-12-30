@@ -40,13 +40,21 @@
     ],
     "sha256": "c9262c598530af9286c590778f1fbae23a512463f429552964d9e3dcc3362001"
   },
-  "faceApi": {
-    "license": "face-api/LICENSE",
-    "source": "https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js",
-    "repository": "https://github.com/justadudewhohacks/face-api.js",
-    "weight_commit": "a86f011d72124e5fb93e59d5c4ab98f699dd5c9c",
-    "version": "0.22.2",
-    "sha256": "5d66ec95338d7fcc365ce15481b8599baf4b6e22c9a624b76d4ca821a669a659"
+  "mediapipe": {
+    "license": "mediapipe/LICENSE",
+    "version": "0.10.35",
+    "source": "npm @mediapipe/tasks-vision (locked dependency; loader and WASM are bundled by Vite)",
+    "repository": "https://github.com/google-ai-edge/mediapipe",
+    "models": {
+      "face_landmarker.task": {
+        "source": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+      },
+      "gesture_recognizer.task": {
+        "source": "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
+        "sha256": "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482"
+      }
+    }
   },
   "aframe-legacy": {
     "version": "1.6.0",

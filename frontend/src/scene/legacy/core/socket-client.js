@@ -32,11 +32,12 @@ export function createSocketClient(ioFactory, handlers) {
       (socket.volatile || socket).emit(eventName, payload);
       return true;
     },
-    request(eventName, payload, callback) {
+    request(eventName, payload, callback, onTimeout) {
       if (!socket?.connected) return false;
       if (socket.timeout)
         socket.timeout(5000).emit(eventName, payload, (error, response) => {
           if (!error) callback(response);
+          else onTimeout?.();
         });
       else socket.emit(eventName, payload, callback);
       return true;

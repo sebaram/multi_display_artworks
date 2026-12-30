@@ -591,7 +591,7 @@ export default function Room({
           {/* The voice chat adds its own buttons here. */}
           <div id="room-voice" className="dock-slot" />
         </div>
-        {/* Avatar expression buttons are added here with the visitor. */}
+        {/* Filled by Expressions once the visitor has joined. */}
         <div id="room-expression" className="dock-group dock-slot" role="group" aria-label={t("아바타 표정", "Avatar expressions")} />
         {(youtubeLayers.length > 0 || (session.is_admin && videoWalls.length > 0)) && (
           <div className="dock-group" role="group" aria-label={t("영상", "Video")}>

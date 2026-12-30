@@ -3,8 +3,11 @@ import { createAvatarInstance } from '../../avatar/resources';
 import type { AvatarAppearanceV2, AvatarPreset, AvatarInstance } from '../../avatar/types';
 import { useI18n } from '../../app/i18n';
 import { displayAvatarPreset } from '../../avatar/catalog';
+import { updateAvatarMotion } from '../../avatar/motion';
+import { EXPRESSION_MS, type Expression } from '../../avatar/expressions';
 
-export function AvatarPreview({ preset, appearance }: { preset: AvatarPreset; appearance: AvatarAppearanceV2 }) {
+/** `expression` plays once each time a new object is passed. */
+export function AvatarPreview({ preset, appearance, expression }: { preset: AvatarPreset; appearance: AvatarAppearanceV2; expression?: Pick<Expression, 'face' | 'gesture'> }) {
   const { t } = useI18n();
   const host = useRef<HTMLDivElement>(null), avatar = useRef<AvatarInstance | null>(null);
   const [error, setError] = useState('');
@@ -14,6 +17,10 @@ export function AvatarPreview({ preset, appearance }: { preset: AvatarPreset; ap
   const latest = useRef(appearance); latest.current = appearance;
   controls.current = { rotation, zoom };
   useEffect(() => { avatar.current?.applyAppearance(appearance); }, [appearance]);
+  const playing = useRef<Pick<Expression, 'face' | 'gesture'> & { startedAt?: number }>(undefined);
+  useEffect(() => {
+    if (expression) playing.current = { ...expression };
+  }, [expression]);
   useEffect(() => {
     if (preset.kind !== 'humanoid') return;
     const THREE = (window as any).AFRAME?.THREE;
@@ -36,8 +43,22 @@ export function AvatarPreview({ preset, appearance }: { preset: AvatarPreset; ap
       avatar.current = instance;
       instance.applyAppearance(latest.current);
     }).catch(reason => { if (!controller.signal.aborted) { setError('load'); setDetail(reason.message); } });
-    let frame = 0;
+    let frame = 0, previous = performance.now();
+    const move = () => {
+      const now = performance.now(), played = playing.current;
+      if (!avatar.current || !played) return;
+      if (played.startedAt === undefined) { played.startedAt = previous = now; avatar.current.showExpression(played.face, now); }
+      const seconds = (now - played.startedAt) / 1000;
+      updateAvatarMotion(avatar.current, {
+        version: 2, sampleTime: now, root: { position: [0, 0, 0], orientation: [0, 0, 0, 1] },
+        head: { position: [0, 1.64, 0], orientation: [0, 0, 0, 1] }, left: null, right: null,
+        tracking: { head: true, left: false, right: false }, locomotion: { velocity: [0, 0, 0], grounded: true, teleport: false },
+      }, (now - previous) / 1000, { height: 0 }, 'full', undefined, seconds * 1000 < EXPRESSION_MS ? { name: played.gesture, seconds } : undefined);
+      avatar.current.updateExpression(now);
+      previous = now;
+    };
     const draw = () => {
+      move();
       const width = host.current?.clientWidth || 300;
       const height = host.current?.clientHeight || 260;
       renderer.setSize(width, height, false);

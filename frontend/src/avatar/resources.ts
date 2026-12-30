@@ -3,6 +3,8 @@ import { cloneRig, inspectRig, applyRigPose } from './rig';
 import type { AvatarAppearanceV2, AvatarInstance, AvatarPreset } from './types';
 import { createProceduralEyes } from './procedural-eyes';
 import { attachNativeGaussianHead } from './native-head';
+import { createExpressionFaces } from './expression-faces';
+import { EXPRESSION_MS, type Face } from './expressions';
 
 type Entry = { refs: number; promise: Promise<any>; source?: any; animations?: readonly any[] };
 const cache = new WeakMap<object, Map<string, Entry>>();
@@ -81,7 +83,7 @@ export async function createAvatarInstance({ scene, preset: requested, appearanc
   if (!THREE?.GLTFLoader) throw Error('A-Frame avatar runtime unavailable');
   if (signal?.aborted) throw new DOMException('Avatar disposed during load', 'AbortError');
   const resource = acquire(THREE, preset);
-  let root: any, mixer: any, eyes: ReturnType<typeof createProceduralEyes> | undefined;
+  let root: any, mixer: any, eyes: ReturnType<typeof createProceduralEyes> | undefined, faces: ReturnType<typeof createExpressionFaces> | undefined;
   let native: Awaited<ReturnType<typeof attachNativeGaussianHead>> | undefined;
   const ownMaterials = new Map<any, any>();
   let disposed = false;
@@ -91,6 +93,7 @@ export async function createAvatarInstance({ scene, preset: requested, appearanc
     root?.removeFromParent();
     if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(root); }
     eyes?.dispose();
+    faces?.dispose();
     native?.dispose();
     disposeSkeletons(root);
     ownMaterials.forEach(material => material.dispose());
@@ -112,17 +115,20 @@ export async function createAvatarInstance({ scene, preset: requested, appearanc
       node.material = Array.isArray(node.material) ? node.material.map(cloneMaterial) : cloneMaterial(node.material);
     });
     eyes = createProceduralEyes(THREE, root.getObjectByName('HeadAnchor'));
+    faces = createExpressionFaces(THREE, root.getObjectByName('HeadAnchor'));
     if (preset.nativeGaussian) {
       if (!renderer) throw Error('Native Gaussian renderer unavailable');
       native = await attachNativeGaussianHead({ scene, renderer, aframeScene, anchor: root.getObjectByName('HeadAnchor'), signal });
       if (disposed || signal?.aborted) { native.dispose(); throw new DOMException('Avatar disposed during native load', 'AbortError'); }
       root.getObjectByName('Body').visible = false;
     }
-    let detail = 'full', savedFace = 'friendly', expressionFace = '', expressionUntil = 0;
-    const face = (calm: boolean) => {
-      root.getObjectByName('FaceFriendly').visible = !native && detail === 'full' && !calm;
-      root.getObjectByName('FaceCalm').visible = !native && detail === 'full' && calm;
-      eyes?.visible(!native && detail === 'full' && !calm);
+    let detail = 'full', savedFace = 'friendly', expressionFace: Face = 'none', expressionUntil = 0;
+    const face = (calm: boolean, expression: Face = 'none') => {
+      const shown = !native && detail === 'full', plain = shown && expression === 'none';
+      root.getObjectByName('FaceFriendly').visible = plain && !calm;
+      root.getObjectByName('FaceCalm').visible = plain && calm;
+      eyes?.visible(plain && !calm);
+      faces?.show(shown ? expression : 'none');
     };
     root.getObjectByName('BodyLow').visible = false;
     const instance: AvatarInstance = {
@@ -148,8 +154,8 @@ export async function createAvatarInstance({ scene, preset: requested, appearanc
       },
       applyPose(pose) { if (!disposed) { applyRigPose(root, preset, pose); eyes?.apply(native ? undefined : pose.gaze); native?.applyGaze(pose.gaze); } },
       // Blink is display-only on the caller's monotonic clock, not sensed or networked.
-      updateExpression(time) { if (!disposed && detail === 'full') face(time % 4000 < 140 || (time < expressionUntil ? expressionFace : savedFace) === 'calm'); },
-      showExpression(expression, time) { expressionFace = expression === '😐' ? 'calm' : 'friendly'; expressionUntil = time + 3000; },
+      updateExpression(time) { if (!disposed && detail === 'full') face(time % 4000 < 140 || savedFace === 'calm', time < expressionUntil ? expressionFace : 'none'); },
+      showExpression(next, time) { expressionFace = next; expressionUntil = time + EXPRESSION_MS; },
       setDetail(next) {
         if (disposed) return;
         root.visible = next !== 'hidden';

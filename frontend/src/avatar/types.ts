@@ -58,7 +58,7 @@ export interface AvatarInstance {
   applyAppearance(appearance: AvatarAppearanceV2): void;
   applyPose(pose: AvatarPoseV2): void;
   updateExpression(time: number): void;
-  showExpression(expression: string, time: number): void;
+  showExpression(face: import('./expressions').Face, time: number): void;
   setDetail(detail: 'full' | 'low' | 'hidden'): void;
   dispose(): void;
 }

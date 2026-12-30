@@ -390,6 +390,8 @@ Signaling events (via Socket.IO):
   // ─── Whisper Transcription ───────────────────────────────────────────────────
 
   var whisperConfig = null;
+  var pauses = 0;
+  var pausedStream = null;
 
   async function checkWhisperEnabled() {
     if (whisperConfig !== null) return whisperConfig;
@@ -649,6 +651,22 @@ Signaling events (via Socket.IO):
 
   return {
     init: initVoiceChat,
+    active: () => VoiceChat.active,
+    /** Mutes a live microphone while a private clip is recorded. It speaks again after the last of overlapping
+     * recordings has called its returned function, and only in the same voice session. */
+    pauseSpeaking() {
+      pauses += 1;
+      if (VoiceChat.active && !VoiceChat.muted) {
+        pausedStream = VoiceChat.localStream;
+        toggleMute();
+      }
+      return () => {
+        pauses -= 1;
+        if (pauses || !pausedStream) return;
+        if (VoiceChat.localStream === pausedStream && VoiceChat.muted) toggleMute();
+        pausedStream = null;
+      };
+    },
     handleSocketEvent: handleVoiceSocketEvent,
     destroy() {
       unsubscribeLocale();

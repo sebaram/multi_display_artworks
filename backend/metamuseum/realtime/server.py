@@ -33,6 +33,10 @@ class PacketManager(socketio.AsyncManager):
         for sid, eio_sid in self.get_participants(namespace, to or room):
             if sid in skipped or not self.is_connected(sid, namespace):
                 continue
+            if event == 'expression':
+                socket = self.server.eio.sockets.get(eio_sid)
+                if socket is None or socket.queue.qsize() > 8:
+                    continue  # Only worth seeing now; a slow visitor must not collect voice clips.
             if pose_batch is not None:
                 self.server.queue_avatar_pose(eio_sid, sid, namespace, (data['room_id'], data['userId']), pose_batch)
             elif callback:
@@ -275,6 +279,8 @@ class Realtime:
         self.wall_displays = WallDisplays(self)
         from .moves import ObjectMoves
         self.moves = ObjectMoves(self)
+        from .expressions import Expressions
+        self.expressions = Expressions(self)
         self._register()
 
     def get_room_visitor(self, sid: str, room_id: str) -> VisitorIdentity | None:
@@ -436,6 +442,7 @@ class Realtime:
             self.pending_joins.pop(sid, None)
             self.ar.disconnect(sid)
             events = self.presence.leave_all(sid)
+            self.expressions.sent.pop(sid, None)
             for event in events:
                 sio.purge_avatar_source(event['room_id'], event['userId'])
             for event in events:
@@ -526,14 +533,6 @@ class Realtime:
             room = room_id(data)
             if self.get_room_visitor(sid, room):
                 await sio.emit('room_state', {'users': self.presence.public_room_state(room, exclude_sid=sid), 'room_id': room, 'generation': self.presence.generation(room, sid), 'serverTime': time.time()*1000}, to=sid)
-
-        @self.on('expression')
-        async def expression(sid, data):
-            data = payload(data)
-            room = room_id(data)
-            identity = self.get_room_visitor(sid, room)
-            if identity:
-                await self.broadcast('expression', {'userId': identity.visitor_id, 'expression': data.get('expression', ''), 'room_id': room}, room_id=room, skip_sid=sid)
 
 
 def create_realtime_app(http_app):

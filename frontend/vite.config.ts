@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 const backend = process.env.BACKEND_URL || "http://127.0.0.1:8000";
 export default defineConfig({
   plugins: [react()],
+  // The webcam worker loads MediaPipe as a module.
+  worker: { format: "es" },
   build: {
     rollupOptions: {
       input: {

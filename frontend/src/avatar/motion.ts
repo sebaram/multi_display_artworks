@@ -21,6 +21,7 @@ import {
   quaternion,
 } from "./pose";
 import { solveTwoBone } from "./two-bone-ik";
+import { gestureHand, type Gesture } from "./expressions";
 type Foot = { lock: Vec3; target: Vec3; swinging: boolean; start: Vec3 };
 type MotionState = {
   yaw: number;
@@ -46,6 +47,7 @@ export function updateAvatarMotion(
   ground: { height: number } | null,
   _detail: string,
   gaze?: GazePose,
+  gesture?: { name: Gesture; seconds: number },
 ): AvatarPoseV2 {
   const validTarget = (t: AvatarInputV2["head"]) =>
     t && [...t.position, ...t.orientation].every(Number.isFinite)
@@ -202,6 +204,11 @@ export function updateAvatarMotion(
     let joints = jointWorldTransforms(pose, preset),
       parent = joints[`${side}Shoulder`];
     const armRoot = preset.restPose[`${side}UpperArm`].position;
+    const arm = {
+      root: armRoot,
+      upperLength: Math.hypot(...preset.restPose[`${side}LowerArm`].position),
+      lowerLength: Math.hypot(...preset.restPose[`${side}Hand`].position),
+    };
     const previous = state.arms[side] ?? {
       upper: resting,
       lower: axisAngle([1, 0, 0], -0.12),
@@ -216,13 +223,7 @@ export function updateAvatarMotion(
         1 / pose.bodyScale,
       );
       const solution = solveTwoBone(
-        {
-          root: armRoot,
-          upperLength: Math.hypot(
-            ...preset.restPose[`${side}LowerArm`].position,
-          ),
-          lowerLength: Math.hypot(...preset.restPose[`${side}Hand`].position),
-        },
+        arm,
         local,
         add(armRoot, [sign * 0.3, -0.3, 0.4]),
         { minBend: 0.08, maxBend: 2.7 },
@@ -237,9 +238,14 @@ export function updateAvatarMotion(
       set(`${side}Hand`, hand);
       state.arms[side] = { upper: solution.upper, lower: solution.lower, hand };
     } else {
-      const t = Math.min(1, dt * 9),
-        upper = slerp(previous.upper, resting, t),
-        lower = slerp(previous.lower, axisAngle([1, 0, 0], -0.12), t),
+      // A hand held by a real controller always wins over a played gesture.
+      const wanted = gesture && gestureHand(gesture.name, side, gesture.seconds);
+      const goal = wanted
+        ? solveTwoBone(arm, add(armRoot, wanted.hand), add(armRoot, wanted.elbow), { minBend: 0.08, maxBend: 2.7 })
+        : { upper: resting, lower: axisAngle([1, 0, 0], -0.12) };
+      const t = Math.min(1, dt * (wanted ? 14 : 9)),
+        upper = slerp(previous.upper, goal.upper, t),
+        lower = slerp(previous.lower, goal.lower, t),
         hand = slerp(previous.hand, [0, 0, 0, 1], t);
       set(`${side}UpperArm`, upper);
       set(`${side}LowerArm`, lower);

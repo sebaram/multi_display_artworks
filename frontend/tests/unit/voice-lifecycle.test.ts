@@ -37,6 +37,16 @@ it("shows an active muted microphone and toggles its actual track", async () => 
   button.click();
   expect(track.enabled).toBe(true);
   expect(button.textContent).toContain("Speaking");
+  // Two private recordings overlap: the first one ending must not open the microphone during the second.
+  const first = voice.pauseSpeaking(), second = voice.pauseSpeaking();
+  expect(track.enabled).toBe(false);
+  first();
+  expect(track.enabled).toBe(false);
+  second();
+  expect(track.enabled).toBe(true);
+  button.click();
+  voice.pauseSpeaking()();
+  expect(track.enabled).toBe(false);
   voice.destroy();
   expect(track.stop).toHaveBeenCalledTimes(1);
 });

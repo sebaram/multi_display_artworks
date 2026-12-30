@@ -1,189 +1,100 @@
-/* Avatar Expressions — face + gesture → emoji indicator above avatar. */
+/* Avatar expressions: an emoji above the head, a face and arm movement on human avatars, and an optional voice clip. */
+import { EXPRESSION_MS, FACES, presetById } from '../avatar/expressions';
+import { placeEmoji } from './legacy/rendering/scene.js';
 
-const FACE_API_MODELS_BASE = "/vendor/face-api/weights";
-
-function renderBubble({
-  document,
-  target,
-  emoji,
-  duration,
-  position,
-  setTimeout,
-}) {
-  target.querySelector('.remote-avatar')?.showAvatarExpression?.(emoji, globalThis.performance.now());
-  let bubble = target.querySelector(".expression-bubble");
-  if (!bubble) {
-    bubble = document.createElement("a-text");
-    bubble.setAttribute("class", "expression-bubble");
-    bubble.setAttribute("position", position);
-    bubble.setAttribute("scale", "0.8 0.8 0.8");
-    bubble.setAttribute("align", "center");
-    target.appendChild(bubble);
-  }
-  bubble.setAttribute("value", emoji);
-  setTimeout(() => bubble.setAttribute("value", ""), duration);
+/** Drawn from the visitor's own emoji font; the 3D text font has no emoji. */
+export function createEmojiSprite(THREE, document, emoji) {
+  const canvas = document.createElement('canvas'), size = canvas.width = canvas.height = 128;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#ffffffe6';
+  context.beginPath(); context.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2); context.fill();
+  context.font = '78px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
+  context.fillStyle = '#202c30'; context.fillText(emoji, size / 2, size / 2 + 6);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false }));
+  sprite.scale.setScalar(0.34);
+  sprite.dispose = () => { map.dispose(); sprite.material.dispose(); };
+  return sprite;
 }
 
-export function createAvatarExpressions({
-  document,
-  navigator,
-  setInterval,
-  clearInterval,
-  setTimeout,
-  now,
-  console,
-  getFaceApi = () => globalThis.faceapi,
-  autoStart = true,
-}) {
-  let destroyed = false;
-  let cameraVideo = null;
-  let faceScript = null;
-  let faceApiLoaded = false;
-  let faceApiModelsLoaded = false;
-  let expressionInterval = null;
-  let lastSmileTime = 0;
+/** `canHear` follows the visitor's own sound controls; `onSilenced` reports a clip they did not hear. */
+export function createAvatarExpressions({ document, setTimeout, now, createEmoji, playVoice, canHear, onSilenced }) {
   let socketClient = null;
   let roomId = null;
   let userId = null;
+  let own = null;
+  let readyAt = 0;
+  let voiceReadyAt = 0;
+  const shown = new Map();
+  const clips = new Map();
 
-  async function startExpressionDetection() {
-    if (destroyed || !faceApiModelsLoaded) return;
-
-    const video = (cameraVideo = document.createElement("video"));
-    video.style.cssText =
-      "position:fixed;width:1px;height:1px;top:-9999px;left:-9999px;opacity:0;";
-    video.autoplay = true;
-    video.playsinline = true;
-    video.muted = true;
-    document.body.appendChild(video);
-
-    try {
-      video.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false,
-      });
-      if (destroyed) {
-        video.srcObject?.getTracks?.().forEach((track) => track.stop());
-        video.remove?.();
-        return;
-      }
-      await video.play();
-    } catch (error) {
-      console.warn("[FaceAPI] Camera access denied:", error.message);
-      return;
-    }
-
-    expressionInterval = setInterval(async () => {
-      if (destroyed || !faceApiModelsLoaded || video.readyState < 2) return;
-      try {
-        const faceapi = getFaceApi();
-        const detections = await faceapi
-          .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions())
-          .withFaceExpressions();
-        const isSmiling = detections.some(
-          (detection) => detection.expressions?.happy > 0.5,
-        );
-        const currentTime = now();
-        if (isSmiling && currentTime - lastSmileTime > 3000) {
-          lastSmileTime = currentTime;
-          showLocalExpression("😊");
-        }
-      } catch {
-        // A transient detection error should not stop later samples.
-      }
-    }, 1000);
+  function hear(id, voice) {
+    if (!canHear()) return false;
+    clips.get(id)?.();
+    const stop = playVoice(voice, () => { if (clips.get(id) === stop) clips.delete(id); });
+    clips.set(id, stop);
+    return true;
+  }
+  function silence() {
+    for (const stop of [...clips.values()]) stop();
+    clips.clear();
   }
 
-  function loadFaceAPI() {
-    if (destroyed || faceApiLoaded) return;
-    faceApiLoaded = true;
-    const script = (faceScript = document.createElement("script"));
-    script.src = "/vendor/face-api/face-api.min.js";
-    script.onload = async () => {
-      if (destroyed) return;
-      try {
-        const faceapi = getFaceApi();
-        await faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODELS_BASE);
-        await faceapi.nets.faceExpressionNet.loadFromUri(FACE_API_MODELS_BASE);
-        faceApiModelsLoaded = true;
-        await startExpressionDetection();
-      } catch (error) {
-        console.warn(
-          "[FaceAPI] Model load failed, expressions disabled:",
-          error,
-        );
-      }
+  /** Reports 'voice' or 'sent' once the server passed it on with or without the clip, 'offline' when it did not, and
+   * 'wait' when it came sooner than the server relays (realtime/expressions.py). */
+  function play({ emoji, face, gesture, voice }, report = (_result) => {}) {
+    if (now() < (voice ? Math.max(readyAt, voiceReadyAt) : readyAt)) return report('wait');
+    const reply = (accepted) => {
+      if (voice && accepted?.voice) hear(userId, voice);
+      report(!accepted ? 'offline' : accepted.voice ? 'voice' : 'sent');
     };
-    script.onerror = () =>
-      console.warn("[FaceAPI] Script load failed, expressions disabled");
-    document.head.appendChild(script);
+    if (!socketClient?.request('expression', { room_id: roomId, expression: emoji, face, gesture, ...(voice && { voice }) }, reply, () => report('offline'))) return report('offline');
+    own = { gesture, startedAt: now() };
+    readyAt = now() + 400;
+    if (voice) voiceReadyAt = now() + 2300;
   }
 
-  function showLocalExpression(emoji, duration = 3000) {
-    socketClient?.emit("expression", {
-      room_id: roomId,
-      userId,
-      expression: emoji,
-    });
+  /** The owner's arms carry the gesture; other visitors receive it as ordinary avatar movement. */
+  function gesture() {
+    const seconds = own ? (now() - own.startedAt) / 1000 : Infinity;
+    return seconds * 1000 < EXPRESSION_MS ? { name: own.gesture, seconds } : undefined;
+  }
 
-    const remoteStyleTarget = document.getElementById(`camera-${userId}`);
-    const target = remoteStyleTarget ?? document.getElementById("camera");
+  function remove(id) {
+    const { target, sprite } = shown.get(id) ?? {};
+    if (!sprite) return;
+    shown.delete(id);
+    target.removeObject3D('expression');
+    sprite.dispose();
+  }
+
+  function handleSocketEvent({ userId: id, expression, face, voice }) {
+    if (id === userId) return;
+    const target = document.getElementById(`camera-${id}`);
     if (!target) return;
-    renderBubble({
-      document,
-      target,
-      emoji,
-      duration,
-      position: remoteStyleTarget ? "0 0.8 0" : "0 0.8 -1.5",
-      setTimeout,
-    });
-  }
-
-  function onHandRaiseDetected() {
-    showLocalExpression("👋", 2000);
-  }
-
-  function showExpressionForUser(remoteUserId, emoji) {
-    const target = document.getElementById(`camera-${remoteUserId}`);
-    if (!target) return;
-    renderBubble({
-      document,
-      target,
-      emoji,
-      duration: 3000,
-      position: "0 0.8 0",
-      setTimeout,
-    });
-  }
-
-  function handleSocketEvent(data) {
-    if (data.userId === userId) return;
-    showExpressionForUser(data.userId, data.expression);
+    remove(id);
+    const sprite = createEmoji(expression);
+    placeEmoji(sprite, target.object3D);
+    target.setObject3D('expression', sprite);
+    shown.set(id, { target, sprite });
+    setTimeout(() => { if (shown.get(id)?.sprite === sprite) remove(id); }, EXPRESSION_MS);
+    target.querySelector('.remote-avatar')?.showAvatarExpression?.(FACES.includes(face) ? face : 'none', globalThis.performance.now());
+    if (voice && !hear(id, voice)) onSilenced();
   }
 
   function init(nextSocketClient, nextRoomId, nextUserId) {
     socketClient = nextSocketClient;
     roomId = nextRoomId;
     userId = nextUserId;
-    if (autoStart) loadFaceAPI();
   }
 
   return {
     init,
-    showLocalExpression,
-    onHandRaiseDetected,
+    play,
+    gesture,
+    onHandRaiseDetected: () => play(presetById('wave')),
     handleSocketEvent,
-    enable: loadFaceAPI,
-    destroy() {
-      destroyed = true;
-      if (expressionInterval !== null) clearInterval(expressionInterval);
-      cameraVideo?.srcObject?.getTracks?.().forEach((track) => track.stop());
-      cameraVideo?.remove?.();
-      if (faceScript) {
-        faceScript.onload = null;
-        faceScript.onerror = null;
-        faceScript.remove?.();
-      }
-    },
+    silence,
+    destroy() { silence(); for (const id of [...shown.keys()]) remove(id); },
   };
 }

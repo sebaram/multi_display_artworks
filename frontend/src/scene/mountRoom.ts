@@ -766,6 +766,7 @@ export function mountRoom({
         return;
       }
       realtime = pending;
+      realtime?.sound?.(!locallyMuted);
       life.add(() => pending?.dispose());
     } catch (error) {
       if (!life.disposed) services.onError?.((error as Error).message);
@@ -1041,6 +1042,7 @@ export function mountRoom({
     },
     sound(enabled: boolean) {
       locallyMuted = !enabled;
+      realtime?.sound?.(enabled);
       for (const wall of walls.values()) wall.renderer?.setMuted(!enabled);
       media.forEach((video) => {
         video.muted = !enabled;

@@ -82,7 +82,7 @@ test('blink and manual response are display-only and return to latest saved face
   a.applyAppearance({...appearance('#123456'),faceId:'friendly'});
   a.updateExpression(4000);expect(a.root.getObjectByName('FaceCalm').visible).toBe(true);
   a.updateExpression(4200);expect(a.root.getObjectByName('FaceFriendly').visible).toBe(true);
-  a.showExpression('😐',4200);a.updateExpression(4300);expect(a.root.getObjectByName('FaceCalm').visible).toBe(true);
+  a.showExpression('surprise',4200);a.updateExpression(4300);expect(a.root.getObjectByName('FaceFriendly').visible).toBe(false);expect(a.root.getObjectByName('FaceCalm').visible).toBe(false);
   a.applyAppearance({...appearance('#123456'),faceId:'calm'});
   a.updateExpression(8000);expect(a.root.getObjectByName('FaceCalm').visible).toBe(true);
   a.dispose();

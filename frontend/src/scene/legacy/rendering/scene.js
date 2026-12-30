@@ -135,6 +135,11 @@ function createRemoteCamera(document, scene, user) {
 
 const DEG_TO_RAD = Math.PI / 180;
 
+/** Above the head in the room, however the head itself is tilted. */
+export function placeEmoji(emoji, head) {
+  emoji.position.set(0, 0.85, 0).applyQuaternion(head.quaternion.clone().invert());
+}
+
 function writeTransform(camera, pose, scene) {
   camera.querySelector('.remote-avatar')?.setBodyTransform?.(pose);
   if (camera.object3D?.position?.set && camera.object3D?.rotation?.set) {
@@ -160,6 +165,8 @@ function writeTransform(camera, pose, scene) {
         }
       }
     }
+    const emoji = camera.getObject3D?.('expression');
+    if (emoji) placeEmoji(emoji, camera.object3D);
     anchorWorldHands(camera);
     return;
   }

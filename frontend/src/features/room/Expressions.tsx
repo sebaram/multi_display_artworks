@@ -173,6 +173,7 @@ export function mountExpressions(slot: HTMLElement, initial: Props) {
       if (Object.entries(next).every(([key, value]) => (props as any)[key] === value)) return;
       props = { ...props, ...next }; render();
     },
-    close() { root.unmount(); host.remove(); },
+    // The room page calls this while React is still removing the page itself.
+    close() { host.remove(); setTimeout(() => root.unmount()); },
   };
 }

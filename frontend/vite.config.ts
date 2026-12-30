@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   // The webcam worker loads MediaPipe as a module.
   worker: { format: "es" },
+  // Found only when the webcam starts otherwise, and the development server then reloads the page.
+  optimizeDeps: { include: ["@mediapipe/tasks-vision"] },
   build: {
     rollupOptions: {
       input: {
